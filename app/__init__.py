@@ -1,0 +1,26 @@
+from flask import Flask
+from .extensions import db, migrate, jwt
+from .routes.user_routes import user_bp
+from .models import user
+from flask_cors import CORS
+
+
+def create_app():
+    app = Flask(__name__)
+    app.config.from_object('config.Config')
+
+    # Initialize extensions
+    db.init_app(app)
+    migrate.init_app(app, db)
+    jwt.init_app(app)
+
+    # Register blueprints
+    app.register_blueprint(user_bp)
+
+    # Enable CORS
+    CORS(app,
+         origins=["http://localhost:3000"],
+         methods=["GET", "POST", "PUT", "DELETE"],
+         allow_headers=["Authorization", "Content-Type"])
+
+    return app
