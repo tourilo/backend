@@ -1,8 +1,8 @@
-"""Change Id Type
+"""Initial migration
 
-Revision ID: edb7765d5351
+Revision ID: 3d4ee9841056
 Revises: 
-Create Date: 2025-04-30 10:59:50.690105
+Create Date: 2025-07-07 20:56:26.016886
 
 """
 from alembic import op
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision = 'edb7765d5351'
+revision = '3d4ee9841056'
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -21,7 +21,7 @@ def upgrade():
     op.create_table('user',
     sa.Column('id', sa.String(length=36), nullable=False),
     sa.Column('username', sa.String(length=100), nullable=False),
-    sa.Column('password_hash', sa.String(length=200), nullable=False),
+    sa.Column('password_hash', sa.String(length=200), nullable=True),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('username')
     )
