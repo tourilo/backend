@@ -1,6 +1,6 @@
 from flask import Flask
 from .extensions import db, migrate, jwt
-from .routes.user_routes import user_bp
+from app.routes.user.user_routes import user_bp
 from .models import user
 from flask_cors import CORS
 

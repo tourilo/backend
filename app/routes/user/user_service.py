@@ -1,0 +1,118 @@
+from app.redis_conf import redis_config
+from app.models.user import User
+from app.extensions import db
+import random
+from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity
+from kavenegar import *
+
+
+def verify_user(username):
+    if not User.query.filter_by(username=username).first():
+        redis_client = redis_config.initialize()
+
+        otp = f"{random.randint(10000, 99999)}"
+        redis_key = f"otp:{username}"
+
+        send_otp_by_sms_provider(username, otp)
+        redis_client.setex(redis_key, 120, otp)
+
+        return {"system_user": False}
+
+    return {"system_user": True}
+
+
+def send_otp_by_sms_provider(username, otp):
+    try:
+        api = KavenegarAPI('325034594862546B63765035356678446243733846456431384E564550583975314E697866667A664B746F3D')
+        params = {
+            'receptor': username,
+            'template': 'tourilo-otp',
+            'token': otp,
+            'type': 'sms',  # sms vs call
+        }
+        api.verify_lookup(params)
+
+    except APIException as e:
+        print(e)
+    except HTTPException as e:
+        print(e)
+
+
+def login_with_otp(username, entered_otp):
+    if not username or not entered_otp:
+        return {"error": "Username and OTP are required"}, 400
+
+    redis_client = redis_config.initialize()
+
+    redis_key = f"otp:{username}"
+    stored_otp = redis_client.get(redis_key)
+
+    if stored_otp is None:
+        return {"error": "OTP expired or not found"}, 400
+
+    stored_otp = stored_otp.decode("utf-8")
+
+    if stored_otp == entered_otp:
+        redis_client.delete(redis_key)
+        user = User.query.filter_by(username=username).first()
+        if user:
+            access_token = create_access_token(identity=user.id)
+            refresh_token = create_refresh_token(identity=user.id)
+        else:
+            user = User(username=username)
+            db.session.add(user)
+            db.session.commit()
+
+            user = User.query.filter_by(username=username).first()
+            if user:
+                access_token = create_access_token(identity=user.id)
+                refresh_token = create_refresh_token(identity=user.id)
+        if access_token and refresh_token:
+            return {
+                "access_token": access_token,
+                "refresh_token": refresh_token
+            }, 200
+        else:
+            return {"error": "Somthing went wrong!"}, 500
+    else:
+        return {"error": "Invalid OTP"}, 400
+
+
+def login_with_password(username, password):
+    user = User.query.filter_by(username=username).first()
+    if not user or not user.check_password(password):
+        return {"msg": "Invalid credentials"}, 401
+
+    access_token = create_access_token(identity=user.id)
+    refresh_token = create_refresh_token(identity=user.id)
+
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token
+    }, 200
+
+
+def send_otp(username):
+    if User.query.filter_by(username=username).first():
+        redis_client = redis_config.initialize()
+
+        otp = f"{random.randint(10000, 99999)}"
+        redis_key = f"otp:{username}"
+
+        send_otp_by_sms_provider(username, otp)
+
+        redis_client.setex(redis_key, 120, otp)
+
+        return {"message": "OTP sent successfully."}, 200
+
+    return {"message": "User Not Exist"}, 401
+
+
+def register(user_id, password):
+    user = User.query.get(user_id)
+    if not user:
+        return {"error": "User does not exist"}, 400
+
+    user.set_password(password)
+    db.session.commit()
+    return {"msg": "User registered"}, 201
