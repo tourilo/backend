@@ -1,7 +1,7 @@
 import enum
-from app.extensions import db
 import uuid
-from sqlalchemy import Enum as SQLEnum
+
+from app.extensions import db
 
 
 class QuestionTypeEnum(enum.Enum):

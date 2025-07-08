@@ -58,3 +58,11 @@ def update_question(question_id):
 def delete_question(question_id):
     response, code = question_service.delete_question(question_id)
     return jsonify(response), code
+
+
+@question_bp.route("/question-types", methods=["GET"])
+@jwt_required()
+@roles_required("admin", "manager")
+def question_types():
+    response, code = question_service.get_question_types()
+    return jsonify(response), code

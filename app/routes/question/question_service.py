@@ -1,3 +1,5 @@
+from sqlalchemy import and_
+
 from app.extensions import db
 from app.models.question import Question, QuestionTypeEnum
 
@@ -31,9 +33,6 @@ def create_question(data):
     except Exception as e:
         db.session.rollback()
         return {"error": str(e)}, 500
-
-
-from sqlalchemy import and_
 
 
 def get_all_questions(page=1, page_size=10, filters=None):
@@ -147,3 +146,8 @@ def update_question(question_id, data):
     except Exception as e:
         db.session.rollback()
         return {"error": f"Update failed: {str(e)}"}, 500
+
+
+def get_question_types():
+    types = [q_type.value for q_type in QuestionTypeEnum]
+    return {"question_types": types}, 200

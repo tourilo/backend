@@ -4,6 +4,7 @@ from flask_cors import CORS
 from app.models.user import User
 from app.routes.question.question_routes import question_bp
 from app.routes.user.user_routes import user_bp
+from app.routes.examination.examination_routes import examination_bp
 from .extensions import db, migrate, jwt
 from .models import user
 
@@ -20,6 +21,7 @@ def create_app():
     # Register blueprints
     app.register_blueprint(user_bp)
     app.register_blueprint(question_bp)
+    app.register_blueprint(examination_bp)
 
     # Enable CORS
     CORS(app,
