@@ -85,3 +85,14 @@ def logout():
     jti = get_jwt()["jti"]
     jwt_blacklist.add(jti)
     return {"msg": "Successfully logged out"}, 200
+
+
+@user_bp.route("/update", methods=["PUT"])
+@jwt_required()
+def update_user():
+    data = request.get_json()
+    user_id = get_jwt_identity()
+
+    response, code = user_service.update(user_id, data)
+
+    return jsonify(response), code

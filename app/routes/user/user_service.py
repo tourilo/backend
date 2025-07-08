@@ -120,3 +120,27 @@ def register(user_id, password):
     user.set_password(password)
     db.session.commit()
     return {"msg": "User registered"}, 201
+
+
+def update(user_id, data):
+    user = User.query.get(user_id)
+    if not user:
+        return {"error": "User not found"}, 404
+
+    updatable_fields = ['first_name', 'last_name', 'age', 'email']
+
+    updated = False
+    for field in updatable_fields:
+        if field in data:
+            setattr(user, field, data[field])
+            updated = True
+
+    if not updated:
+        return {"error": "No valid fields provided to update"}, 400
+
+    try:
+        db.session.commit()
+        return {"msg": "User updated successfully"}, 202
+    except Exception as e:
+        db.session.rollback()
+        return {"error": f"Update failed: {str(e)}"}, 500
