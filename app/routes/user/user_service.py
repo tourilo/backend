@@ -1,9 +1,12 @@
-from app.redis_conf import redis_config
-from app.models.user import User
-from app.extensions import db
+import os
 import random
-from flask_jwt_extended import create_access_token, create_refresh_token, jwt_required, get_jwt_identity
+
+from flask_jwt_extended import create_access_token, create_refresh_token
 from kavenegar import *
+
+from app.extensions import db
+from app.models.user import User
+from app.redis_conf import redis_config
 
 
 def verify_user(username):
@@ -23,7 +26,8 @@ def verify_user(username):
 
 def send_otp_by_sms_provider(username, otp):
     try:
-        api = KavenegarAPI('325034594862546B63765035356678446243733846456431384E564550583975314E697866667A664B746F3D')
+        api_key = os.getenv("KAVEHNEGAR_API_KEY")
+        api = KavenegarAPI(api_key)
         params = {
             'receptor': username,
             'template': 'tourilo-otp',

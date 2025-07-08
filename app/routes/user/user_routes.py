@@ -1,9 +1,9 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity, get_jwt
 
-from app.routes.user import user_service
 from app.extensions import jwt, jwt_blacklist
 from app.models.user import User
+from app.routes.user import user_service
 
 user_bp = Blueprint('user_bp', __name__, url_prefix="/users")
 
