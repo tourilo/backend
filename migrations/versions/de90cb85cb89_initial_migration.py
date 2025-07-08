@@ -1,8 +1,8 @@
 """Initial migration
 
-Revision ID: e1cc448829d0
+Revision ID: de90cb85cb89
 Revises: 
-Create Date: 2025-07-08 13:07:18.113542
+Create Date: 2025-07-08 19:48:36.133283
 
 """
 from alembic import op
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision = 'e1cc448829d0'
+revision = 'de90cb85cb89'
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -21,7 +21,7 @@ def upgrade():
     op.create_table('question',
     sa.Column('id', sa.String(length=36), nullable=False),
     sa.Column('question_title', sa.String(length=255), nullable=False),
-    sa.Column('question_type', sa.Enum('numeric', 'single_choice', 'multiple_choice', 'range', 'string', 'date', name='questiontypeenum'), nullable=False),
+    sa.Column('question_type', sa.String(length=100), nullable=False),
     sa.Column('options', sa.JSON(), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), nullable=True),
@@ -35,6 +35,7 @@ def upgrade():
     sa.Column('last_name', sa.String(length=100), nullable=True),
     sa.Column('age', sa.Integer(), nullable=True),
     sa.Column('email', sa.String(length=100), nullable=True),
+    sa.Column('role', sa.String(length=100), nullable=False),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('username')
     )

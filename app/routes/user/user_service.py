@@ -60,16 +60,16 @@ def login_with_otp(username, entered_otp):
         redis_client.delete(redis_key)
         user = User.query.filter_by(username=username).first()
         if user:
-            access_token = create_access_token(identity=user.id)
+            access_token = create_access_token(identity=user.id, additional_claims={"role": user.role})
             refresh_token = create_refresh_token(identity=user.id)
         else:
-            user = User(username=username)
+            user = User(username=username, role="user")
             db.session.add(user)
             db.session.commit()
 
             user = User.query.filter_by(username=username).first()
             if user:
-                access_token = create_access_token(identity=user.id)
+                access_token = create_access_token(identity=user.id, additional_claims={"role": user.role})
                 refresh_token = create_refresh_token(identity=user.id)
         if access_token and refresh_token:
             return {
@@ -84,10 +84,10 @@ def login_with_otp(username, entered_otp):
 
 def login_with_password(username, password):
     user = User.query.filter_by(username=username).first()
-    if not user or not user.check_password(password):
+    if not user or not password or not user.check_password(password):
         return {"msg": "Invalid credentials"}, 401
 
-    access_token = create_access_token(identity=user.id)
+    access_token = create_access_token(identity=user.id, additional_claims={"role": user.role})
     refresh_token = create_refresh_token(identity=user.id)
 
     return {
@@ -138,9 +138,44 @@ def update(user_id, data):
     if not updated:
         return {"error": "No valid fields provided to update"}, 400
 
+    password = data.get('password')
+    if password:
+        user.set_password(data['password'])
     try:
         db.session.commit()
         return {"msg": "User updated successfully"}, 202
     except Exception as e:
         db.session.rollback()
         return {"error": f"Update failed: {str(e)}"}, 500
+
+
+def refresh(user_id):
+    user = User.query.get(user_id)
+    if user:
+        new_access_token = create_access_token(identity=user_id, additional_claims={"role": user.role})
+        return new_access_token, 200
+    return {"error": "User not found"}, 404
+
+
+def create_admin(data):
+    username = data.get("username")
+    if not username:
+        return {"error": "Username is required"}, 400
+
+    existing = User.query.filter_by(username=username).first()
+    if existing:
+        return {"error": "Username already exists"}, 409
+
+    user = User(
+        username=username,
+        role="admin"
+    )
+    user.set_password(username)
+    db.session.add(user)
+
+    try:
+        db.session.commit()
+        return {"msg": "Admin user created", "id": user.id}, 201
+    except Exception as e:
+        db.session.rollback()
+        return {"error": str(e)}, 500

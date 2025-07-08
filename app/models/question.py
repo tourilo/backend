@@ -16,7 +16,17 @@ class QuestionTypeEnum(enum.Enum):
 class Question(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     question_title = db.Column(db.String(255), nullable=False)
-    question_type = db.Column(SQLEnum(QuestionTypeEnum), nullable=False)
+    question_type = db.Column(db.String(100), nullable=False)
     options = db.Column(db.JSON, nullable=True)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
     updated_at = db.Column(db.DateTime, onupdate=db.func.now())
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "question_title": self.question_title,
+            "question_type": self.question_type,
+            "options": self.options,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None
+        }

@@ -1,9 +1,11 @@
 from flask import Flask
-from .extensions import db, migrate, jwt
-from app.routes.user.user_routes import user_bp
-from app.routes.question.question_routes import question_bp
-from .models import user
 from flask_cors import CORS
+
+from app.models.user import User
+from app.routes.question.question_routes import question_bp
+from app.routes.user.user_routes import user_bp
+from .extensions import db, migrate, jwt
+from .models import user
 
 
 def create_app():
@@ -24,5 +26,12 @@ def create_app():
          origins=["http://localhost:3000"],
          methods=["GET", "POST", "PUT", "DELETE"],
          allow_headers=["Authorization", "Content-Type"])
+
+    with app.app_context():
+        if not User.query.filter_by(username="manager").first():
+            manager_user = User(username="manager", role="manager")
+            manager_user.set_password("manager")
+            db.session.add(manager_user)
+            db.session.commit()
 
     return app

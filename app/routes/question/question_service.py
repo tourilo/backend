@@ -1,28 +1,26 @@
-from app.models.question import Question, QuestionTypeEnum
 from app.extensions import db
+from app.models.question import Question, QuestionTypeEnum
 
 
 def create_question(data):
     try:
         title = data.get("question_title")
-        type_str = data.get("type")
+        type_str = data.get("question_type")
         options = data.get("options", None)
 
         if not title or not type_str:
             return {"error": "Title and type are required"}, 400
 
-        try:
-            question_type = QuestionTypeEnum(type_str)
-        except ValueError:
+        if type_str not in QuestionTypeEnum.__members__ and type_str not in [e.value for e in QuestionTypeEnum]:
             return {"error": "Invalid question type"}, 400
 
-        if question_type in [QuestionTypeEnum.single_choice, QuestionTypeEnum.multiple_choice]:
+        if type_str in [QuestionTypeEnum.single_choice.value, QuestionTypeEnum.multiple_choice.value]:
             if not options or not isinstance(options, list):
                 return {"error": "Options must be a list for choice questions"}, 400
 
         question = Question(
             question_title=title,
-            question_type=question_type,
+            question_type=type_str,
             options=options
         )
 
@@ -35,19 +33,35 @@ def create_question(data):
         return {"error": str(e)}, 500
 
 
-def get_all_questions(page=1, page_size=10, question_type=None, search=None):
+from sqlalchemy import and_
+
+
+def get_all_questions(page=1, page_size=10, filters=None):
     try:
         query = Question.query
+        filter_clauses = []
 
-        if question_type:
-            try:
-                type_enum = QuestionTypeEnum(question_type)
-                query = query.filter(Question.question_type == type_enum)
-            except ValueError:
+        filters = filters or {}
+
+        q_type = filters.get("question_type")
+        if q_type:
+            if q_type not in [e.value for e in QuestionTypeEnum]:
                 return {"error": "Invalid question_type filter"}, 400
+            filter_clauses.append(Question.question_type == q_type)
 
+        search = filters.get("question_title")
         if search:
-            query = query.filter(Question.question_title.ilike(f"%{search}%"))
+            filter_clauses.append(Question.question_title.ilike(f"%{search}%"))
+
+        date_from = filters.get("date_from")
+        date_to = filters.get("date_to")
+        if date_from:
+            filter_clauses.append(Question.created_at >= date_from)
+        if date_to:
+            filter_clauses.append(Question.created_at <= date_to)
+
+        if filter_clauses:
+            query = query.filter(and_(*filter_clauses))
 
         pagination = query.order_by(Question.created_at.desc()).paginate(
             page=page,
@@ -55,17 +69,11 @@ def get_all_questions(page=1, page_size=10, question_type=None, search=None):
             error_out=False
         )
 
-        result = [{
-            "id": q.id,
-            "question_title": q.question_title,
-            "question_type": q.question_type.value,
-            "options": q.options,
-            "created_at": q.created_at
-        } for q in pagination.items]
+        result = [q.to_dict() for q in pagination.items]
 
         return {
-            "questions": result,
-            "meta": {
+            "content": result,
+            "pageable": {
                 "page": pagination.page,
                 "page_size": pagination.per_page,
                 "total_items": pagination.total,
@@ -84,10 +92,58 @@ def get_question_by_id(question_id):
     if not question:
         return {"error": "Question not found"}, 404
 
-    return {
-        "id": question.id,
-        "question_title": question.question_title,
-        "type": question.type.value,
-        "options": question.options,
-        "created_at": question.created_at
-    }, 200
+    return question.to_dict(), 200
+
+
+def delete_question(question_id):
+    question = Question.query.get(question_id)
+    if not question:
+        return {"error": "Question not found"}, 404
+
+    try:
+        db.session.delete(question)
+        db.session.commit()
+        return {"msg": "Question deleted successfully"}, 200
+    except Exception as e:
+        db.session.rollback()
+        return {"error": f"Failed to delete question: {str(e)}"}, 500
+
+
+def update_question(question_id, data):
+    question = Question.query.get(question_id)
+    if not question:
+        return {"error": "Question not found"}, 404
+
+    try:
+        updated = False
+
+        if "question_title" in data:
+            question.question_title = data["question_title"]
+            updated = True
+
+        if "question_type" in data:
+            type_str = data["question_type"]
+            if type_str not in [e.value for e in QuestionTypeEnum]:
+                return {"error": "Invalid question type"}, 400
+            question.question_type = type_str
+            updated = True
+
+        if "options" in data:
+            if question.question_type in [QuestionTypeEnum.single_choice.value, QuestionTypeEnum.multiple_choice.value]:
+                if isinstance(data["options"], list):
+                    question.options = data["options"]
+                    updated = True
+                else:
+                    return {"error": "Options must be a list"}, 400
+            else:
+                return {"error": "Options only allowed for choice-type questions"}, 400
+
+        if not updated:
+            return {"error": "No valid fields to update"}, 400
+
+        db.session.commit()
+        return {"msg": "Question updated successfully"}, 200
+
+    except Exception as e:
+        db.session.rollback()
+        return {"error": f"Update failed: {str(e)}"}, 500

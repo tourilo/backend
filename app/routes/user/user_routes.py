@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity, get_jwt
 
+from app.auth.decorators import roles_required
 from app.extensions import jwt, jwt_blacklist
 from app.models.user import User
 from app.routes.user import user_service
@@ -18,9 +19,7 @@ def verify_user():
 def send_otp():
     data = request.get_json()
     username = data['username']
-
     response, code = user_service.send_otp(username)
-
     return jsonify(response), code
 
 
@@ -29,9 +28,7 @@ def verify_otp():
     data = request.get_json()
     username = data.get('username')
     entered_otp = data.get('otp')
-
     response, code = user_service.login_with_otp(username, entered_otp)
-
     return jsonify(response), code
 
 
@@ -40,21 +37,18 @@ def login():
     data = request.get_json()
     username = data.get('username')
     password = data.get('password')
-
     response, code = user_service.login_with_password(username, password)
-
     return jsonify(response), code
 
 
 @user_bp.route("/register", methods=["POST"])
 @jwt_required()
+@roles_required("user")
 def register():
     data = request.get_json()
     password = data.get('password')
     user_id = get_jwt_identity()
-
     response, code = user_service.register(user_id, password)
-
     return jsonify(response), code
 
 
@@ -62,16 +56,19 @@ def register():
 @jwt_required(refresh=True)
 def refresh():
     user_id = get_jwt_identity()
-    new_access_token = create_access_token(identity=user_id)
-    return jsonify(access_token=new_access_token)
+    response, code = user_service.refresh(user_id)
+    return jsonify(access_token=response), code
 
 
-@user_bp.route("/me", methods=["GET"])
+@user_bp.route("/profile", methods=["GET"])
 @jwt_required()
+@roles_required("admin", "manager", "user")
 def get_profile():
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
-    return jsonify({"id": user.id, "username": user.username})
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+    return jsonify(user.to_dict()), 200
 
 
 @jwt.token_in_blocklist_loader
@@ -89,10 +86,18 @@ def logout():
 
 @user_bp.route("/update", methods=["PUT"])
 @jwt_required()
+@roles_required("admin", "manager", "user")
 def update_user():
     data = request.get_json()
     user_id = get_jwt_identity()
-
     response, code = user_service.update(user_id, data)
+    return jsonify(response), code
 
+
+@user_bp.route("/create-admin", methods=["POST"])
+@jwt_required()
+@roles_required("manager")
+def create_admin():
+    data = request.get_json()
+    response, code = user_service.create_admin(data)
     return jsonify(response), code
