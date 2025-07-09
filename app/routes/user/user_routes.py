@@ -101,3 +101,37 @@ def create_admin():
     data = request.get_json()
     response, code = user_service.create_admin(data)
     return jsonify(response), code
+
+
+@user_bp.route("/admins", methods=["GET"])
+@jwt_required()
+@roles_required("manager")
+def get_admins():
+    page = int(request.args.get("page", 1))
+    page_size = int(request.args.get("page_size", 10))
+
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
+
+    response, code = user_service.get_all_admins(page, page_size, filters)
+    return jsonify(response), code
+
+
+@user_bp.route("/", methods=["GET"])
+@jwt_required()
+@roles_required("manager", "admin")
+def get_users():
+    page = int(request.args.get("page", 1))
+    page_size = int(request.args.get("page_size", 10))
+
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
+
+    response, code = user_service.get_all_users(page, page_size, filters)
+    return jsonify(response), code

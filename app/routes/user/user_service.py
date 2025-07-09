@@ -3,6 +3,7 @@ import random
 
 from flask_jwt_extended import create_access_token, create_refresh_token
 from kavenegar import *
+from sqlalchemy import and_, or_
 
 from app.extensions import db
 from app.models.user import User
@@ -178,4 +179,99 @@ def create_admin(data):
         return {"msg": "Admin user created", "id": user.id}, 201
     except Exception as e:
         db.session.rollback()
+        return {"error": str(e)}, 500
+
+
+def get_all_admins(page=1, page_size=10, filters=None):
+    try:
+        query = User.query
+        filters = filters or {}
+        filter_clauses = []
+
+        filter_clauses.append(User.role == "admin")
+
+        allowed_fields = {
+            "username", "first_name", "last_name", "email", "age"
+        }
+
+        for key, value in filters.items():
+            if key in allowed_fields:
+                column_attr = getattr(User, key)
+                if isinstance(column_attr.type.python_type, str):
+                    filter_clauses.append(column_attr.ilike(f"%{value}%"))
+                else:
+                    filter_clauses.append(column_attr == value)
+
+        if filter_clauses:
+            query = query.filter(and_(*filter_clauses))
+
+        pagination = query.order_by(User.username.asc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        result = [user.to_dict() for user in pagination.items]
+
+        return {
+            "content": result,
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+
+    except Exception as e:
+        return {"error": str(e)}, 500
+
+
+
+def get_all_users(page=1, page_size=10, filters=None):
+    try:
+        query = User.query
+        filters = filters or {}
+        filter_clauses = []
+
+        filter_clauses.append(User.role == "user")
+
+        allowed_fields = {
+            "username", "first_name", "last_name", "email", "age"
+        }
+
+        for key, value in filters.items():
+            if key in allowed_fields:
+                column_attr = getattr(User, key)
+                if isinstance(column_attr.type.python_type, str):
+                    filter_clauses.append(column_attr.ilike(f"%{value}%"))
+                else:
+                    filter_clauses.append(column_attr == value)
+
+        if filter_clauses:
+            query = query.filter(and_(*filter_clauses))
+
+        pagination = query.order_by(User.username.asc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        result = [user.to_dict() for user in pagination.items]
+
+        return {
+            "content": result,
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+
+    except Exception as e:
         return {"error": str(e)}, 500

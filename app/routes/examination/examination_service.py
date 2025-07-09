@@ -23,6 +23,7 @@ def create_examination(data):
         db.session.rollback()
         return {"error": str(e)}, 500
 
+
 def get_all_examinations(page=0, page_size=10, filters=None):
     try:
         query = Examination.query
@@ -59,3 +60,50 @@ def get_all_examinations(page=0, page_size=10, filters=None):
 
     except Exception as e:
         return {"error": str(e)}, 500
+
+
+def get_examination_by_id(exam_id):
+    exam = Examination.query.get(exam_id)
+    if not exam:
+        return {"error": "Examination not found"}, 404
+    return exam.to_dict(), 200
+
+
+def delete_examination(exam_id):
+    exam = Examination.query.get(exam_id)
+    if not exam:
+        return {"error": "Examination not found"}, 404
+
+    try:
+        db.session.delete(exam)
+        db.session.commit()
+        return {"msg": "Examination deleted successfully"}, 200
+    except Exception as e:
+        db.session.rollback()
+        return {"error": f"Failed to delete examination: {str(e)}"}, 500
+
+
+def update_examination(exam_id, data):
+    exam = Examination.query.get(exam_id)
+    if not exam:
+        return {"error": "Examination not found"}, 404
+
+    try:
+        if "title" in data:
+            exam.title = data["title"]
+
+        if "question_ids" in data:
+            question_ids = data["question_ids"]
+            if not isinstance(question_ids, list):
+                return {"error": "question_ids must be a list"}, 400
+
+            questions = Question.query.filter(Question.id.in_(question_ids)).all()
+            exam.questions = questions
+
+        db.session.commit()
+        return {"msg": "Examination updated successfully"}, 200
+
+    except Exception as e:
+        db.session.rollback()
+        return {"error": f"Update failed: {str(e)}"}, 500
+

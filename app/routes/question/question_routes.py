@@ -22,14 +22,12 @@ def create_question():
 def get_questions():
     page = int(request.args.get("page", 1))
     page_size = int(request.args.get("page_size", 10))
-    filters = {
-        "question_title": request.args.get("question_title"),
-        "question_type": request.args.get("question_type"),
-        "date_from": request.args.get("date_from"),
-        "date_to": request.args.get("date_to")
-    }
 
-    filters = {k: v for k, v in filters.items() if v is not None}
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
 
     response, code = question_service.get_all_questions(page, page_size, filters)
     return jsonify(response), code

@@ -20,13 +20,39 @@ def create_examination():
 @jwt_required()
 @roles_required("admin", "manager")
 def get_questions():
-    page = int(request.args.get("page", 0))
+    page = int(request.args.get("page", 1))
     page_size = int(request.args.get("page_size", 10))
+
     filters = {
-        "title": request.args.get("question_title")
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
     }
 
-    filters = {k: v for k, v in filters.items() if v is not None}
-
     response, code = examination_service.get_all_examinations(page, page_size, filters)
+    return jsonify(response), code
+
+
+@examination_bp.route("/<exam_id>", methods=["GET"])
+@jwt_required()
+@roles_required("admin", "manager")
+def get_exam(exam_id):
+    response, code = examination_service.get_examination_by_id(exam_id)
+    return jsonify(response), code
+
+
+@examination_bp.route("/<exam_id>", methods=["DELETE"])
+@jwt_required()
+@roles_required("admin", "manager")
+def delete_exam(exam_id):
+    response, code = examination_service.delete_examination(exam_id)
+    return jsonify(response), code
+
+
+@examination_bp.route("/<exam_id>", methods=["PUT"])
+@jwt_required()
+@roles_required("admin", "manager")
+def update_exam(exam_id):
+    data = request.get_json()
+    response, code = examination_service.update_examination(exam_id, data)
     return jsonify(response), code
