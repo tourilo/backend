@@ -29,11 +29,4 @@ def create_app():
          methods=["GET", "POST", "PUT", "DELETE"],
          allow_headers=["Authorization", "Content-Type"])
 
-    with app.app_context():
-        if not User.query.filter_by(username="manager").first():
-            manager_user = User(username="manager", role="manager")
-            manager_user.set_password("manager")
-            db.session.add(manager_user)
-            db.session.commit()
-
     return app
