@@ -67,7 +67,12 @@ def get_profile():
     user_id = get_jwt_identity()
     user = User.query.get(user_id)
     if not user:
-        return jsonify({"error": "User not found"}), 404
+        return jsonify({
+            "error": {
+                "en": "User not found",
+                "fa": "کاربر یافت نشد"
+            }
+        }), 404
     return jsonify(user.to_dict()), 200
 
 
@@ -81,7 +86,12 @@ def check_if_token_revoked(jwt_header, jwt_payload):
 def logout():
     jti = get_jwt()["jti"]
     jwt_blacklist.add(jti)
-    return {"msg": "Successfully logged out"}, 200
+    return {
+        "message": {
+            "en": "Successfully logged out",
+            "fa": "خروج با موفقیت انجام شد"
+        }
+    }, 200
 
 
 @user_bp.route("/update", methods=["PUT"])

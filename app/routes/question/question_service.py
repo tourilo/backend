@@ -11,14 +11,29 @@ def create_question(data):
         options = data.get("options", None)
 
         if not title or not type_str:
-            return {"error": "Title and type are required"}, 400
+            return {
+                "error": {
+                    "en": "Title and type are required",
+                    "fa": "عنوان و نوع الزامی هستند"
+                }
+            }, 400
 
         if type_str not in QuestionTypeEnum.__members__ and type_str not in [e.value for e in QuestionTypeEnum]:
-            return {"error": "Invalid question type"}, 400
+            return {
+                "error": {
+                    "en": "Invalid question type",
+                    "fa": "نوع سوال نامعتبر است"
+                }
+            }, 400
 
         if type_str in [QuestionTypeEnum.single_choice.value, QuestionTypeEnum.multiple_choice.value]:
             if not options or not isinstance(options, list):
-                return {"error": "Options must be a list for choice questions"}, 400
+                return {
+                    "error": {
+                        "en": "Options must be a list for choice questions",
+                        "fa": "گزینه‌ها باید برای سوالات چندگزینه‌ای به صورت فهرست باشند"
+                    }
+                }, 400
 
         question = Question(
             question_title=title,
@@ -28,11 +43,22 @@ def create_question(data):
 
         db.session.add(question)
         db.session.commit()
-        return {"msg": "Question created", "id": question.id}, 201
+        return {
+            "message": {
+                "en": "Question created",
+                "fa": "سوال ایجاد شد"
+            },
+            "id": question.id
+        }, 201
 
     except Exception as e:
         db.session.rollback()
-        return {"error": str(e)}, 500
+        return {
+            "error": {
+                "en": "Create question failed",
+                "fa": "ایجاد سوال ناموفق بود"
+            }
+        }, 500
 
 
 def get_all_questions(page=1, page_size=10, filters=None):
@@ -45,7 +71,12 @@ def get_all_questions(page=1, page_size=10, filters=None):
         q_type = filters.get("question_type")
         if q_type:
             if q_type not in [e.value for e in QuestionTypeEnum]:
-                return {"error": "Invalid question_type filter"}, 400
+                return {
+                    "error": {
+                        "en": "Invalid question_type filter",
+                        "fa": "فیلتر question_type نامعتبر است"
+                    }
+                }, 400
             filter_clauses.append(Question.question_type == q_type)
 
         search = filters.get("question_title")
@@ -83,13 +114,23 @@ def get_all_questions(page=1, page_size=10, filters=None):
         }, 200
 
     except Exception as e:
-        return {"error": str(e)}, 500
+        return {
+            "error": {
+                "en": "Fetch questions failed",
+                "fa": "دریافت سوالات ناموفق بود"
+            }
+        }, 500
 
 
 def get_question_by_id(question_id):
     question = Question.query.get(question_id)
     if not question:
-        return {"error": "Question not found"}, 404
+        return {
+            "error": {
+                "en": "Question not found",
+                "fa": "سوال یافت نشد"
+            }
+        }, 404
 
     return question.to_dict(), 200
 
@@ -97,21 +138,41 @@ def get_question_by_id(question_id):
 def delete_question(question_id):
     question = Question.query.get(question_id)
     if not question:
-        return {"error": "Question not found"}, 404
+        return {
+            "error": {
+                "en": "Question not found",
+                "fa": "سوال یافت نشد"
+            }
+        }, 404
 
     try:
         db.session.delete(question)
         db.session.commit()
-        return {"msg": "Question deleted successfully"}, 200
+        return {
+            "message": {
+                "en": "Question deleted successfully",
+                "fa": "سوال با موفقیت حذف شد"
+            }
+        }, 200
     except Exception as e:
         db.session.rollback()
-        return {"error": f"Failed to delete question: {str(e)}"}, 500
+        return {
+            "error": {
+                "en": "Failed to delete question",
+                "fa": "حذف سوال انجام نشد"
+            }
+        }, 500
 
 
 def update_question(question_id, data):
     question = Question.query.get(question_id)
     if not question:
-        return {"error": "Question not found"}, 404
+        return {
+            "error": {
+                "en": "Question not found",
+                "fa": "سوال یافت نشد"
+            }
+        }, 404
 
     try:
         updated = False
@@ -123,7 +184,12 @@ def update_question(question_id, data):
         if "question_type" in data:
             type_str = data["question_type"]
             if type_str not in [e.value for e in QuestionTypeEnum]:
-                return {"error": "Invalid question type"}, 400
+                return {
+                    "error": {
+                        "en": "Invalid question type",
+                        "fa": "نوع سوال نامعتبر است"
+                    }
+                }, 400
             question.question_type = type_str
             updated = True
 
@@ -133,19 +199,44 @@ def update_question(question_id, data):
                     question.options = data["options"]
                     updated = True
                 else:
-                    return {"error": "Options must be a list"}, 400
+                    return {
+                        "error": {
+                            "en": "Options must be a list",
+                            "fa": "گزینه‌ها باید به صورت فهرست باشند"
+                        }
+                    }, 400
             else:
-                return {"error": "Options only allowed for choice-type questions"}, 400
+                return {
+                    "error": {
+                        "en": "Options only allowed for choice-type questions",
+                        "fa": "گزینه‌ها فقط برای سوالات چندگزینه‌ای مجاز هستند"
+                    }
+                }, 400
 
         if not updated:
-            return {"error": "No valid fields to update"}, 400
+            return {
+                "error": {
+                    "en": "No valid fields to update",
+                    "fa": "فیلد معتبری برای به‌روزرسانی وجود ندارد"
+                }
+            }, 400
 
         db.session.commit()
-        return {"msg": "Question updated successfully"}, 200
+        return {
+            "message": {
+                "en": "Question updated successfully",
+                "fa": "سوال با موفقیت به‌روزرسانی شد"
+            }
+        }, 200
 
     except Exception as e:
         db.session.rollback()
-        return {"error": f"Update failed: {str(e)}"}, 500
+        return {
+            "error": {
+                "en": "Update failed",
+                "fa": "به‌روزرسانی انجام نشد"
+            }
+        }, 500
 
 
 def get_question_types():

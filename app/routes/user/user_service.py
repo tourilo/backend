@@ -45,7 +45,12 @@ def send_otp_by_sms_provider(username, otp):
 
 def login_with_otp(username, entered_otp):
     if not username or not entered_otp:
-        return {"error": "Username and OTP are required"}, 400
+        return {
+            "error": {
+                "en": "Username and OTP are required",
+                "fa": "نام کاربری و کد یک‌بارمصرف الزامی است"
+            }
+        }, 400
 
     redis_client = redis_config.initialize()
 
@@ -53,7 +58,12 @@ def login_with_otp(username, entered_otp):
     stored_otp = redis_client.get(redis_key)
 
     if stored_otp is None:
-        return {"error": "OTP expired or not found"}, 400
+        return {
+            "error": {
+                "en": "OTP expired or not found",
+                "fa": "کد یک‌بارمصرف منقضی شده یا یافت نشد"
+            }
+        }, 400
 
     stored_otp = stored_otp.decode("utf-8")
 
@@ -78,15 +88,30 @@ def login_with_otp(username, entered_otp):
                 "refresh_token": refresh_token
             }, 200
         else:
-            return {"error": "Somthing went wrong!"}, 500
+            return {
+                "error": {
+                    "en": "Something went wrong!",
+                    "fa": "مشکلی پیش آمده است!"
+                }
+            }, 500
     else:
-        return {"error": "Invalid OTP"}, 400
+        return {
+            "error": {
+                "en": "Invalid OTP",
+                "fa": "کد یک‌بارمصرف نامعتبر است"
+            }
+        }, 400
 
 
 def login_with_password(username, password):
     user = User.query.filter_by(username=username).first()
     if not user or not password or not user.check_password(password):
-        return {"msg": "Invalid credentials"}, 401
+        return {
+            "error": {
+                "en": "Invalid credentials",
+                "fa": "اطلاعات ورود نامعتبر است"
+            }
+        }, 400
 
     access_token = create_access_token(identity=user.id, additional_claims={"role": user.role})
     refresh_token = create_refresh_token(identity=user.id)
@@ -108,25 +133,50 @@ def send_otp(username):
 
         redis_client.setex(redis_key, 120, otp)
 
-        return {"message": "OTP sent successfully."}, 200
+        return {
+            "message": {
+                "en": "OTP sent successfully.",
+                "fa": "کد یک‌بارمصرف با موفقیت ارسال شد."
+            }
+        }, 200
 
-    return {"message": "User Not Exist"}, 401
+    return {
+        "error": {
+            "en": "User does not exist",
+            "fa": "کاربر وجود ندارد"
+        }
+    }, 400
 
 
 def register(user_id, password):
     user = User.query.get(user_id)
     if not user:
-        return {"error": "User does not exist"}, 400
+        return {
+            "error": {
+                "en": "User does not exist",
+                "fa": "کاربر وجود ندارد"
+            }
+        }, 400
 
     user.set_password(password)
     db.session.commit()
-    return {"msg": "User registered"}, 201
+    return {
+        "message": {
+            "en": "User registered",
+            "fa": "کاربر ثبت‌نام شد"
+        }
+    }, 201
 
 
 def update(user_id, data):
     user = User.query.get(user_id)
     if not user:
-        return {"error": "User not found"}, 404
+        return {
+            "error": {
+                "en": "User not found",
+                "fa": "کاربر یافت نشد"
+            }
+        }, 404
 
     updatable_fields = ['first_name', 'last_name', 'age', 'email']
 
@@ -137,17 +187,32 @@ def update(user_id, data):
             updated = True
 
     if not updated:
-        return {"error": "No valid fields provided to update"}, 400
+        return {
+            "error": {
+                "en": "No valid fields provided to update",
+                "fa": "فیلدهای معتبری برای به‌روزرسانی ارائه نشده است"
+            }
+        }, 400
 
     password = data.get('password')
     if password:
         user.set_password(data['password'])
     try:
         db.session.commit()
-        return {"msg": "User updated successfully"}, 202
+        return {
+            "message": {
+                "en": "User updated successfully",
+                "fa": "کاربر با موفقیت به‌روزرسانی شد"
+            }
+        }, 202
     except Exception as e:
         db.session.rollback()
-        return {"error": f"Update failed: {str(e)}"}, 500
+        return {
+            "error": {
+                "en": "Update failed",
+                "fa": "به‌روزرسانی انجام نشد"
+            }
+        }, 500
 
 
 def refresh(user_id):
@@ -155,17 +220,32 @@ def refresh(user_id):
     if user:
         new_access_token = create_access_token(identity=user_id, additional_claims={"role": user.role})
         return new_access_token, 200
-    return {"error": "User not found"}, 404
+    return {
+        "error": {
+            "en": "User not found",
+            "fa": "کاربر یافت نشد"
+        }
+    }, 404
 
 
 def create_admin(data):
     username = data.get("username")
     if not username:
-        return {"error": "Username is required"}, 400
+        return {
+            "error": {
+                "en": "Username is required",
+                "fa": "نام کاربری الزامی است"
+            }
+        }, 400
 
     existing = User.query.filter_by(username=username).first()
     if existing:
-        return {"error": "Username already exists"}, 409
+        return {
+            "error": {
+                "en": "Username already exists",
+                "fa": "نام کاربری قبلاً ثبت شده است"
+            }
+        }, 409
 
     user = User(
         username=username,
@@ -176,10 +256,21 @@ def create_admin(data):
 
     try:
         db.session.commit()
-        return {"msg": "Admin user created", "id": user.id}, 201
+        return {
+            "message": {
+                "en": "Admin user created",
+                "fa": "کاربر مدیر ایجاد شد"
+            },
+            "id": user.id
+        }, 201
     except Exception as e:
         db.session.rollback()
-        return {"error": str(e)}, 500
+        return {
+            "error": {
+                "en": "Create admin failed",
+                "fa": "ایجاد مدیر ناموفق بود"
+            }
+        }, 500
 
 
 def get_all_admins(page=1, page_size=10, filters=None):
@@ -226,8 +317,12 @@ def get_all_admins(page=1, page_size=10, filters=None):
         }, 200
 
     except Exception as e:
-        return {"error": str(e)}, 500
-
+        return {
+            "error": {
+                "en": "Fetch admins failed",
+                "fa": "دریافت مدیران ناموفق بود"
+            }
+        }, 500
 
 
 def get_all_users(page=1, page_size=10, filters=None):
@@ -274,4 +369,9 @@ def get_all_users(page=1, page_size=10, filters=None):
         }, 200
 
     except Exception as e:
-        return {"error": str(e)}, 500
+        return {
+            "error": {
+                "en": "Fetch users failed",
+                "fa": "دریافت کاربران ناموفق بود"
+            }
+        }, 500
