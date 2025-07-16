@@ -113,7 +113,7 @@ def delete_examination(exam_id):
                 "en": "Examination deleted successfully",
                 "fa": "آزمون با موفقیت حذف شد"
             }
-        }, 200
+        }, 204
     except Exception as e:
         db.session.rollback()
         return {
@@ -157,7 +157,7 @@ def update_examination(exam_id, data):
                 "en": "Examination updated successfully",
                 "fa": "آزمون با موفقیت به‌روزرسانی شد"
             }
-        }, 200
+        }, 202
 
     except Exception as e:
         db.session.rollback()

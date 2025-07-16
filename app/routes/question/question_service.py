@@ -153,7 +153,7 @@ def delete_question(question_id):
                 "en": "Question deleted successfully",
                 "fa": "سوال با موفقیت حذف شد"
             }
-        }, 200
+        }, 204
     except Exception as e:
         db.session.rollback()
         return {
@@ -227,7 +227,7 @@ def update_question(question_id, data):
                 "en": "Question updated successfully",
                 "fa": "سوال با موفقیت به‌روزرسانی شد"
             }
-        }, 200
+        }, 202
 
     except Exception as e:
         db.session.rollback()
