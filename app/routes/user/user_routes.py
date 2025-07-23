@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity, get_jwt
+from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 
 from app.auth.decorators import roles_required
 from app.extensions import jwt, jwt_blacklist
@@ -144,4 +144,32 @@ def get_users():
     }
 
     response, code = user_service.get_all_users(page, page_size, filters)
+    return jsonify(response), code
+
+
+@user_bp.route("/favorites", methods=["PUT"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def update_favorites():
+    data = request.get_json()
+    user_id = get_jwt_identity()
+    response, code = user_service.update_favorites(user_id, data)
+    return jsonify(response), code
+
+
+@user_bp.route("/favorites/plans", methods=["GET"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def get_favorite_plans():
+    user_id = get_jwt_identity()
+    response, code = user_service.get_favorite_plans(user_id)
+    return jsonify(response), code
+
+
+@user_bp.route("/favorites/tours", methods=["GET"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def get_favorite_tours():
+    user_id = get_jwt_identity()
+    response, code = user_service.get_favorite_tours(user_id)
     return jsonify(response), code

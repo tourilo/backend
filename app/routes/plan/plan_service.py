@@ -1,9 +1,8 @@
-import uuid
-
 from dateutil.parser import isoparse
 
 from app.extensions import db
 from app.models.plan import Plan
+from app.models.user import User
 
 
 def create_plan(data):
@@ -114,3 +113,19 @@ def delete_plan(plan_id):
     except Exception as e:
         db.session.rollback()
         return {"error": {"fa": "خطا", "en": "Delete failed", "detail": str(e)}}, 500
+
+
+def get_user_plans(user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return {
+            "error": {
+                "fa": "کاربر یافت نشد.",
+                "en": "User not found."
+            }
+        }, 404
+
+    plans = Plan.query.filter_by(user_id=user_id).all()
+    return {
+        "plans": [plan.to_dict() for plan in plans]
+    }, 200

@@ -1,6 +1,20 @@
 import uuid
-from app.extensions import db
+
 from werkzeug.security import generate_password_hash, check_password_hash
+
+from app.extensions import db
+
+user_favorite_plans = db.Table(
+    'user_favorite_plans',
+    db.Column('user_id', db.String(36), db.ForeignKey('user.id')),
+    db.Column('plan_id', db.String(36), db.ForeignKey('plan.id'))
+)
+
+user_favorite_tours = db.Table(
+    'user_favorite_tours',
+    db.Column('user_id', db.String(36), db.ForeignKey('user.id')),
+    db.Column('tour_id', db.String(36), db.ForeignKey('tour.id'))
+)
 
 
 class User(db.Model):
@@ -10,8 +24,14 @@ class User(db.Model):
     first_name = db.Column(db.String(100), nullable=True)
     last_name = db.Column(db.String(100), nullable=True)
     age = db.Column(db.Integer, nullable=True)
+    birthday = db.Column(db.JSON, nullable=True)
     email = db.Column(db.String(100), nullable=True)
     role = db.Column(db.String(100), nullable=False)
+
+    favorite_plans = db.relationship("Plan", secondary=user_favorite_plans, backref="liked_by_users")
+    favorite_tours = db.relationship("Tour", secondary=user_favorite_tours, backref="liked_by_users")
+
+    tickets = db.relationship("Ticket", backref="user", cascade="all, delete-orphan")
 
     def set_password(self, password):
         if password:
@@ -21,6 +41,9 @@ class User(db.Model):
         if self.password_hash:
             return check_password_hash(self.password_hash, password)
         return False
+
+    def __repr__(self):
+        return f"<User {self.username} ({self.role}) - ID: {self.id}>"
 
     def to_dict(self):
         return {

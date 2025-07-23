@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
+
 from app.auth.decorators import roles_required
 from app.routes.plan import plan_service
 
@@ -17,7 +18,7 @@ def create_plan():
 
 @plan_bp.route("/", methods=["GET"])
 @jwt_required()
-@roles_required("admin", "manager")
+@roles_required("admin", "manager", "user")
 def get_all_plans():
     page = int(request.args.get("page", 1))
     page_size = int(request.args.get("page_size", 10))
@@ -34,7 +35,7 @@ def get_all_plans():
 
 @plan_bp.route("/<plan_id>", methods=["GET"])
 @jwt_required()
-@roles_required("admin", "manager")
+@roles_required("admin", "manager", "user")
 def get_plan(plan_id):
     response, code = plan_service.get_plan_by_id(plan_id)
     return jsonify(response), code
@@ -54,4 +55,13 @@ def update_plan(plan_id):
 @roles_required("admin", "manager")
 def delete_plan(plan_id):
     response, code = plan_service.delete_plan(plan_id)
+    return jsonify(response), code
+
+
+@plan_bp.route("/my-plans", methods=["GET"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def get_user_plans():
+    user_id = get_jwt_identity()
+    response, code = plan_service.get_user_plans(user_id)
     return jsonify(response), code

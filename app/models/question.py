@@ -21,6 +21,9 @@ class Question(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
 
+    def __repr__(self):
+        return f"<Question {self.question_title} ({self.question_type}) - ID: {self.id}>"
+
     def to_dict(self):
         return {
             "id": self.id,

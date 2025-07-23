@@ -1,6 +1,6 @@
 import uuid
 from app.extensions import db
-from sqlalchemy.dialects.postgresql import JSON  # اگر دیتابیس PostgreSQL است
+from sqlalchemy.dialects.postgresql import JSON
 
 
 class Plan(db.Model):
@@ -26,6 +26,9 @@ class Plan(db.Model):
     gallery_images = db.Column(db.JSON, nullable=True)
     days = db.Column(JSON, nullable=True)
     user_id = db.Column(db.String(36), nullable=True)
+
+    def __repr__(self):
+        return f"<Plan {self.title} | Duration: {self.duration_days} days, {self.duration_nights} nights | ID: {self.id}>"
 
     def to_dict(self):
         return {

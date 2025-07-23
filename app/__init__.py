@@ -6,9 +6,11 @@ from app.routes.question.question_routes import question_bp
 from app.routes.user.user_routes import user_bp
 from app.routes.tour.tour_routes import tour_bp
 from app.routes.plan.plan_routes import plan_bp
+from app.routes.contact_message.contact_message_routes import contact_bp
 from app.routes.examination.examination_routes import examination_bp
 from .extensions import db, migrate, jwt
 from .models import user
+from .routes.home_page.home_page_routes import home_page_bp
 
 
 def create_app():
@@ -26,6 +28,8 @@ def create_app():
     app.register_blueprint(examination_bp)
     app.register_blueprint(tour_bp)
     app.register_blueprint(plan_bp)
+    app.register_blueprint(contact_bp)
+    app.register_blueprint(home_page_bp)
 
     # Enable CORS
     CORS(app,

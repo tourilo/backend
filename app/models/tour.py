@@ -25,6 +25,9 @@ class Tour(db.Model):
     main_image_url = db.Column(db.String(512), nullable=True)
     gallery_images = db.Column(db.JSON, nullable=True)
 
+    def __repr__(self):
+        return f"<Tour {self.title} | {self.duration_days}d/{self.duration_nights}n | ID: {self.id}>"
+
     def to_dict(self):
         return {
             "id": self.id,

@@ -7,6 +7,8 @@ from sqlalchemy import and_, or_
 
 from app.extensions import db
 from app.models.user import User
+from app.models.tour import Tour
+from app.models.plan import Plan
 from app.redis_conf import redis_config
 
 
@@ -375,3 +377,86 @@ def get_all_users(page=1, page_size=10, filters=None):
                 "fa": "دریافت کاربران ناموفق بود"
             }
         }, 500
+
+
+def update_favorites(user_id, data):
+    content_id = data.get("id")
+    like = data.get("like")
+
+    if content_id is None or like is None:
+        return {
+            "error": {
+                "fa": "شناسه و وضعیت علاقه‌مندی الزامی است.",
+                "en": "Content ID and like status are required."
+            }
+        }, 400
+
+    user = User.query.get(user_id)
+    if not user:
+        return {
+            "error": {
+                "fa": "کاربر یافت نشد.",
+                "en": "User not found."
+            }
+        }, 404
+
+    plan = Plan.query.get(content_id)
+    tour = Tour.query.get(content_id)
+
+    if not plan and not tour:
+        return {
+            "error": {
+                "fa": "برنامه یا تور مورد نظر یافت نشد.",
+                "en": "No plan or tour found with the given ID."
+            }
+        }, 404
+
+    target_list = user.favorite_plans if plan else user.favorite_tours
+    item = plan if plan else tour
+
+    if like:
+        if item not in target_list:
+            target_list.append(item)
+            db.session.commit()
+        return {
+            "message": {
+                "fa": "به علاقه‌مندی‌ها اضافه شد.",
+                "en": "Added to favorites."
+            }
+        }, 200
+    else:
+        if item in target_list:
+            target_list.remove(item)
+            db.session.commit()
+        return {
+            "message": {
+                "fa": "از علاقه‌مندی‌ها حذف شد.",
+                "en": "Removed from favorites."
+            }
+        }, 200
+
+
+def get_favorite_plans(user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return {
+            "error": {
+                "fa": "کاربر یافت نشد.",
+                "en": "User not found."
+            }
+        }, 404
+
+    return {"content": [plan.to_dict() for plan in user.favorite_plans]}, 200
+
+
+def get_favorite_tours(user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return {
+            "error": {
+                "fa": "کاربر یافت نشد.",
+                "en": "User not found."
+            }
+        }, 404
+
+    return {"content": [tour.to_dict() for tour in user.favorite_tours]}, 200

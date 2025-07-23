@@ -3,6 +3,7 @@ import uuid
 from app.extensions import db
 from app.models.examination_question import examination_question
 
+
 class Examination(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     title = db.Column(db.String(255), nullable=False)
@@ -10,6 +11,9 @@ class Examination(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
 
     questions = db.relationship("Question", secondary=examination_question, backref="examinations")
+
+    def __repr__(self):
+        return f"<Examination {self.title} (ID: {self.id})>"
 
     def to_dict(self):
         return {
