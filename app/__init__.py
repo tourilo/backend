@@ -11,6 +11,8 @@ from app.routes.examination.examination_routes import examination_bp
 from .extensions import db, migrate, jwt
 from .models import user
 from .routes.home_page.home_page_routes import home_page_bp
+from .routes.notification.notification_routes import notification_bp
+from .routes.ticket.ticket_routes import ticket_bp
 
 
 def create_app():
@@ -30,6 +32,8 @@ def create_app():
     app.register_blueprint(plan_bp)
     app.register_blueprint(contact_bp)
     app.register_blueprint(home_page_bp)
+    app.register_blueprint(notification_bp)
+    app.register_blueprint(ticket_bp)
 
     # Enable CORS
     CORS(app,
