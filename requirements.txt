@@ -11,3 +11,4 @@ SQLAlchemy~=2.0.40
 flask-cors~=6.0.0
 redis
 kavenegar
+python-dateutil

@@ -18,8 +18,8 @@ class Question(db.Model):
     question_title = db.Column(db.String(255), nullable=False)
     question_type = db.Column(db.String(100), nullable=False)
     options = db.Column(db.JSON, nullable=True)
-    created_at = db.Column(db.DateTime, server_default=db.func.now())
-    updated_at = db.Column(db.DateTime, onupdate=db.func.now())
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
 
     def to_dict(self):
         return {
