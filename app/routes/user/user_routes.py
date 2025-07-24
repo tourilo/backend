@@ -173,3 +173,23 @@ def get_favorite_tours():
     user_id = get_jwt_identity()
     response, code = user_service.get_favorite_tours(user_id)
     return jsonify(response), code
+
+
+@user_bp.route("/change-password/send-otp", methods=["POST"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def change_password_send_otp():
+    user_id = get_jwt_identity()
+    username = User.query.get(user_id).username
+    response, code = user_service.send_otp(username)
+    return jsonify(response), code
+
+
+@user_bp.route("/change-password/new-password", methods=["POST"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def change_password():
+    user_id = get_jwt_identity()
+    data = request.get_json()
+    response, code = user_service.update_password(user_id, data)
+    return jsonify(response), code

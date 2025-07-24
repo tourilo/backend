@@ -460,3 +460,45 @@ def get_favorite_tours(user_id):
         }, 404
 
     return {"content": [tour.to_dict() for tour in user.favorite_tours]}, 200
+
+
+def update_password(user_id, data):
+    user = User.query.get(user_id)
+    username = user.username
+    entered_otp = data.get('otp')
+    redis_client = redis_config.initialize()
+
+    redis_key = f"otp:{username}"
+    stored_otp = redis_client.get(redis_key)
+
+    if stored_otp is None:
+        return {
+            "error": {
+                "en": "OTP expired or not found",
+                "fa": "کد یک‌بارمصرف منقضی شده یا یافت نشد"
+            }
+        }, 400
+
+    stored_otp = stored_otp.decode("utf-8")
+
+    if stored_otp == entered_otp:
+        redis_client.delete(redis_key)
+        new_password = data.get('new_password')
+        if new_password:
+            user.set_password(data['new_password'])
+        try:
+            db.session.commit()
+            return {
+                "message": {
+                    "en": "User updated successfully",
+                    "fa": "کاربر با موفقیت به‌روزرسانی شد"
+                }
+            }, 202
+        except Exception as e:
+            db.session.rollback()
+            return {
+                "error": {
+                    "en": "Update failed",
+                    "fa": "به‌روزرسانی انجام نشد"
+                }
+            }, 500
