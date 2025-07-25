@@ -11,9 +11,9 @@ load_dotenv()
 app = create_app()
 
 with app.app_context():
-    if not User.query.filter_by(username="manager").first():
-        manager_user = User(username="manager", role="manager")
-        manager_user.set_password("manager")
+    if not User.query.filter_by(username="09924664362").first():
+        manager_user = User(username="09924664362", role="manager")
+        manager_user.set_password("12345678")
         db.session.add(manager_user)
         db.session.commit()
 
