@@ -30,15 +30,13 @@ def create_home_section(data):
 def get_all_sections():
     try:
         sections = HomePageSection.query.all()
-        return {
-            "data": sections[0].to_dict()
-        }, 200
+        return sections[0].to_dict(), 200
     except Exception as e:
         return {"error": {"fa": "دریافت با خطا", "en": "Fetch failed", "detail": str(e)}}, 500
 
 
-def update_home_section(section_id, data):
-    section = HomePageSection.query.get(section_id)
+def update_home_section(data):
+    section = HomePageSection.query.all()[0]
     if not section:
         return {"error": {"fa": "پیدا نشد", "en": "Not found"}}, 404
 

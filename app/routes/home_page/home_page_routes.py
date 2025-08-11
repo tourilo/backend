@@ -4,7 +4,7 @@ from flask_jwt_extended import jwt_required
 from app.auth.decorators import roles_required
 from app.routes.home_page import home_page_service
 
-home_page_bp = Blueprint("home_page", __name__, url_prefix="/api/home-section")
+home_page_bp = Blueprint("home_page", __name__, url_prefix="/home-section")
 
 
 @home_page_bp.route("/", methods=["POST"])
@@ -22,10 +22,10 @@ def get_sections():
     return jsonify(response), code
 
 
-@home_page_bp.route("/<section_id>", methods=["PUT"])
+@home_page_bp.route("/", methods=["PUT"])
 @jwt_required()
 @roles_required("admin", "manager")
-def update_section(section_id):
+def update_section():
     data = request.get_json()
-    response, code = home_page_service.update_home_section(section_id, data)
+    response, code = home_page_service.update_home_section(data)
     return jsonify(response), code

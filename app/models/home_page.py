@@ -16,11 +16,9 @@ class HomePageSection(db.Model):
     def to_dict(self):
         return {
             "id": self.id,
-            "page": self.page,
-            "section_key": self.section_key,
-            "title": self.title,
-            "subtitle": self.subtitle,
-            "description": self.description,
-            "is_active": self.is_active,
-            "order": self.order
+            "hero_title": self.hero_title,
+            "hero_subtitle": self.hero_subtitle,
+            "hero_bold_key": self.hero_bold_key,
+            "introduce_title": self.introduce_title,
+            "introduce_subtitle": self.introduce_subtitle
         }
