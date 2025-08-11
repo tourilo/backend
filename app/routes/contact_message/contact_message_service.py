@@ -6,7 +6,8 @@ def create_contact_message(data):
         message = ContactMessage(
             full_name=data.get("full_name"),
             email=data.get("email"),
-            message=data.get("message")
+            message=data.get("message"),
+            submitted_at=db.func.now()
         )
         db.session.add(message)
         db.session.commit()
