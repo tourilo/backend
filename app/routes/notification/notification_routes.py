@@ -1,17 +1,19 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from app.auth.decorators import roles_required
 from app.routes.notification import notification_service
 
-notification_bp = Blueprint("notification", __name__, url_prefix="/api/notifications")
+notification_bp = Blueprint("notification", __name__, url_prefix="/notifications")
 
 
 @notification_bp.route("/", methods=["POST"])
 @jwt_required()
 @roles_required("admin", "manager")
 def create():
+    user_id = get_jwt_identity()
     data = request.get_json()
+    data['user_id'] = user_id
     response, code = notification_service.create_notification(data)
     return jsonify(response), code
 
@@ -20,7 +22,7 @@ def create():
 @jwt_required()
 @roles_required("admin", "manager", "user")
 def get_all():
-    user_id = request.args.get("user_id")
+    user_id = get_jwt_identity()
     page = int(request.args.get("page", 1))
     page_size = int(request.args.get("page_size", 10))
 
@@ -29,6 +31,8 @@ def get_all():
         for key, value in request.args.items()
         if key not in ["page", "page_size"]
     }
+
+    filters["user_id"] = user_id
 
     response, code = notification_service.get_all_notifications(page=page, page_size=page_size, filters=filters)
     return jsonify(response), code

@@ -13,7 +13,7 @@ def create_notification(data):
             title=data["title"],
             message=data["message"],
             user_id=data["user_id"],
-            is_read=data.get("is_read", False)
+            is_read=False
         )
         db.session.add(notification)
         db.session.commit()
@@ -68,7 +68,7 @@ def get_notification_by_id(notification_id):
     notification = Notification.query.get(notification_id)
     if not notification:
         return {"error": {"fa": "اعلان یافت نشد", "en": "Not found"}}, 404
-    return {"notification": notification.to_dict()}, 200
+    return notification.to_dict(), 200
 
 
 def update_notification(notification_id, data):
