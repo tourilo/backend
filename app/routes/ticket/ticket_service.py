@@ -13,7 +13,8 @@ def create_ticket(data):
             title=data["title"],
             message=data["message"],
             user_id=data["user_id"],
-            status=data.get("status", "open")
+            status=data.get("status", "open"),
+            created_at=db.func.now()
         )
         db.session.add(ticket)
         db.session.commit()
@@ -58,7 +59,7 @@ def get_ticket_by_id(ticket_id):
     ticket = Ticket.query.get(ticket_id)
     if not ticket:
         return {"error": {"fa": "تیکت یافت نشد", "en": "Not found"}}, 404
-    return {"ticket": ticket.to_dict()}, 200
+    return  ticket.to_dict(), 200
 
 
 def update_ticket(ticket_id, data):

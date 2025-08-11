@@ -4,7 +4,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from app.auth.decorators import roles_required
 from app.routes.ticket import ticket_service
 
-ticket_bp = Blueprint("ticket", __name__, url_prefix="/api/tickets")
+ticket_bp = Blueprint("ticket", __name__, url_prefix="/tickets")
 
 
 @ticket_bp.route("/", methods=["POST"])

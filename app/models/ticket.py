@@ -16,7 +16,7 @@ class Ticket(db.Model):
     title = db.Column(db.String(255), nullable=False)
     message = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(50), nullable=False, default="open")
-    created_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
 
     def __repr__(self):
