@@ -56,3 +56,11 @@ def update_exam(exam_id):
     data = request.get_json()
     response, code = examination_service.update_examination(exam_id, data)
     return jsonify(response), code
+
+
+@examination_bp.route("/default-examination/<exam_id>", methods=["PUT"])
+@jwt_required()
+@roles_required("admin", "manager")
+def update_default_exam(exam_id):
+    response, code = examination_service.update_default_exam(exam_id)
+    return jsonify(response), code

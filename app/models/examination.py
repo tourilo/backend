@@ -9,6 +9,7 @@ class Examination(db.Model):
     title = db.Column(db.String(255), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
+    default_examination = db.Column(db.Boolean, nullable=False, default=False)
 
     questions = db.relationship("Question", secondary=examination_question, backref="examinations")
 
@@ -21,5 +22,6 @@ class Examination(db.Model):
             "title": self.title,
             "questions": [q.to_dict() for q in self.questions],
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "default_examination": self.default_examination,
         }

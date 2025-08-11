@@ -54,7 +54,10 @@ def get_all_examinations(page=0, page_size=10, filters=None):
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
 
-        pagination = query.order_by(Examination.created_at.desc()).paginate(
+        pagination = query.order_by(
+            Examination.default_examination.desc(),
+            Examination.created_at.desc()
+        ).paginate(
             page=page,
             per_page=page_size,
             error_out=False
@@ -165,5 +168,44 @@ def update_examination(exam_id, data):
             "error": {
                 "en": "Update failed",
                 "fa": "به‌روزرسانی انجام نشد"
+            }
+        }, 500
+
+
+def update_default_exam(exam_id):
+    try:
+        # Find the target examination
+        exam = Examination.query.get(exam_id)
+        if not exam:
+            return {
+                "error": {
+                    "en": "Examination not found",
+                    "fa": "آزمون یافت نشد"
+                }
+            }, 404
+
+        # Set all existing default_examination to False
+        Examination.query.filter_by(default_examination=True).update(
+            {Examination.default_examination: False}
+        )
+
+        # Set the chosen exam as default
+        exam.default_examination = True
+
+        db.session.commit()
+        return {
+            "message": {
+                "en": f"'{exam.title}' is now the default examination",
+                "fa": f"«{exam.title}» به عنوان آزمون پیش‌فرض انتخاب شد"
+            },
+            "id": exam.id
+        }, 200
+
+    except Exception as e:
+        db.session.rollback()
+        return {
+            "error": {
+                "en": "Failed to update default examination",
+                "fa": "به‌روزرسانی آزمون پیش‌فرض انجام نشد"
             }
         }, 500
