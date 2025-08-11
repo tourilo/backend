@@ -253,7 +253,7 @@ def create_admin(data):
         username=username,
         role="admin"
     )
-    user.set_password(username)
+    user.set_password(data.get("password"))
     db.session.add(user)
 
     try:
