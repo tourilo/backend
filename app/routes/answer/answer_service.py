@@ -1,0 +1,75 @@
+from sqlalchemy import func, and_
+
+from app.extensions import db
+from app.models.answer import Answer
+from app.models.examination import Examination
+
+
+def get_next_attempt_no(exam_id, question_id, user_id):
+    max_attempt = db.session.query(func.max(Answer.attempt_no)).filter_by(
+        exam_id=exam_id, question_id=question_id, user_id=user_id
+    ).scalar()
+    return (max_attempt or 0) + 1
+
+
+def save_answer(user_id, data):
+    try:
+
+        exam_id = data.get("exam_id")
+        question_id = data.get("question_id")
+        answer_text = data.get("answer")
+
+        if not question_id:
+            return {"error": {"en": "question_id is required", "fa": "question_id الزامی است"}}, 400
+
+        if not exam_id:
+            return {"error": {"en": "exam_id is required", "fa": "exam_id الزامی است"}}, 400
+
+        if not answer_text:
+            return {"error": {"en": "answer_text is required", "fa": "answer_text الزامی است"}}, 400
+
+        attempt_no = get_next_attempt_no(exam_id, question_id, user_id)
+        ans = Answer(
+            exam_id=exam_id,
+            question_id=question_id,
+            user_id=user_id,
+            answer=answer_text,
+            attempt_no=attempt_no
+        )
+        db.session.add(ans)
+        db.session.commit()
+        return {"message": {"en": "Answer saved", "fa": "پاسخ ذخیره شد"}, "id": ans.id, "attempt_no": attempt_no}, 201
+    except Exception as e:
+        db.session.rollback()
+        return {"error": {"en": "Save failed", "fa": "ذخیره ناموفق بود", "detail": str(e)}}, 500
+
+
+def get_latest_answers_for_user(user_id):
+    # Subquery: latest attempt per (exam_id, question_id, user_id)
+    exam = Examination.query.filter_by(default_examination=True).first()
+    exam_id = exam.id
+    subq = (
+        db.session.query(
+            Answer.question_id,
+            func.max(Answer.attempt_no).label("max_attempt")
+        )
+        .filter(Answer.exam_id == exam_id, Answer.user_id == user_id)
+        .group_by(Answer.question_id)
+        .subquery()
+    )
+
+    # Join to fetch the full Answer rows
+    rows = (
+        db.session.query(Answer)
+        .join(
+            subq,
+            and_(
+                Answer.question_id == subq.c.question_id,
+                Answer.attempt_no == subq.c.max_attempt
+            )
+        )
+        .filter(Answer.exam_id == exam_id, Answer.user_id == user_id)
+        .all()
+    )
+
+    return [r.to_dict() for r in rows], 200
