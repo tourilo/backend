@@ -16,6 +16,24 @@ def create_plan():
     return jsonify(response), code
 
 
+@plan_bp.route("/with-likes", methods=["GET"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def get_all_plans_with_likes():
+    user_id = get_jwt_identity()
+    page = int(request.args.get("page", 1))
+    page_size = int(request.args.get("page_size", 10))
+
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
+
+    response, code = plan_service.get_all_plans_base_on_users(page, page_size, user_id, filters)
+    return jsonify(response), code
+
+
 @plan_bp.route("/", methods=["GET"])
 @jwt_required()
 @roles_required("admin", "manager", "user")

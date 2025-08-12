@@ -1,8 +1,10 @@
 from dateutil.parser import isoparse
+from sqlalchemy import and_
 
 from app.extensions import db
 from app.models.plan import Plan
 from app.models.user import User
+from app.models.user import user_favorite_plans
 
 
 def create_plan(data):
@@ -129,3 +131,63 @@ def get_user_plans(user_id):
     return {
         "plans": [plan.to_dict() for plan in plans]
     }, 200
+
+
+def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None):
+    try:
+        query = Plan.query
+        filter_clauses = []
+
+        if filters:
+            if filters.get("title"):
+                filter_clauses.append(Plan.title.ilike(f"%{filters['title']}%"))
+            if filters.get("origin"):
+                filter_clauses.append(Plan.origin == filters["origin"])
+            if filters.get("destination"):
+                filter_clauses.append(Plan.destination == filters["destination"])
+            if filters.get("start_date_from"):
+                filter_clauses.append(Plan.start_date >= filters["start_date_from"])
+            if filters.get("start_date_to"):
+                filter_clauses.append(Plan.start_date <= filters["start_date_to"])
+
+        if filter_clauses:
+            query = query.filter(and_(*filter_clauses))
+
+        pagination = query.order_by(Plan.start_date.desc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        result = [p.to_dict() for p in pagination.items]
+
+        if user_id:
+            liked_ids = {
+                row[0] for row in
+                db.session.query(user_favorite_plans.c.plan_id)
+                .filter(user_favorite_plans.c.user_id == user_id)
+                .all()
+            }
+            for item in result:
+                item["is_liked"] = item["id"] in liked_ids
+
+        return {
+            "content": result,
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+
+    except Exception as e:
+        return {
+            "error": {
+                "fa": "دریافت برنامه‌ها با خطا مواجه شد.",
+                "en": "Fetch plans failed.",
+                "detail": str(e)
+            }
+        }, 500

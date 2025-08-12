@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
+
 from app.auth.decorators import roles_required
 from app.routes.tour import tour_service
 
@@ -15,9 +16,25 @@ def create_tour():
     return jsonify(response), code
 
 
-@tour_bp.route("/", methods=["GET"])
+@tour_bp.route("/with-likes", methods=["GET"])
 @jwt_required()
 @roles_required("admin", "manager", "user")
+def get_all_tours_with_likes():
+    user_id = get_jwt_identity()
+    page = int(request.args.get("page", 1))
+    page_size = int(request.args.get("page_size", 10))
+
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
+
+    response, code = tour_service.get_all_tours_base_on_users(page, page_size, user_id, filters)
+    return jsonify(response), code
+
+
+@tour_bp.route("/", methods=["GET"])
 def get_all_tours():
     page = int(request.args.get("page", 1))
     page_size = int(request.args.get("page_size", 10))

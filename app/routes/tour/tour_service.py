@@ -3,6 +3,7 @@ from sqlalchemy import and_
 
 from app.extensions import db
 from app.models.tour import Tour
+from app.models.user import user_favorite_tours
 
 
 def create_tour(data):
@@ -194,6 +195,68 @@ def update_tour(tour_id, data):
             "error": {
                 "fa": "به‌روزرسانی با خطا مواجه شد.",
                 "en": "Update failed.",
+                "detail": str(e)
+            }
+        }, 500
+
+
+def get_all_tours_base_on_users(page=1, page_size=10, user_id=None, filters=None):
+    try:
+        query = Tour.query
+        filter_clauses = []
+
+        if filters:
+            if filters.get("title"):
+                filter_clauses.append(Tour.title.ilike(f"%{filters['title']}%"))
+            if filters.get("origin"):
+                filter_clauses.append(Tour.origin == filters["origin"])
+            if filters.get("destination"):
+                filter_clauses.append(Tour.destination == filters["destination"])
+            if filters.get("start_date_from"):
+                filter_clauses.append(Tour.start_date >= filters["start_date_from"])
+            if filters.get("start_date_to"):
+                filter_clauses.append(Tour.start_date <= filters["start_date_to"])
+
+        if filter_clauses:
+            query = query.filter(and_(*filter_clauses))
+
+        pagination = query.order_by(Tour.start_date.desc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        # Default: no favorites info
+        result = [t.to_dict() for t in pagination.items]
+
+        # If we have a user, mark liked tours
+        if user_id:
+            liked_ids = {
+                row[0] for row in
+                db.session.query(user_favorite_tours.c.tour_id)
+                .filter(user_favorite_tours.c.user_id == user_id)
+                .all()
+            }
+            for item in result:
+                item["is_liked"] = item["id"] in liked_ids
+
+        return {
+            "content": result,
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+
+    except Exception as e:
+        return {
+            "error": {
+                "fa": "دریافت تورها با خطا مواجه شد.",
+                "en": "Fetch tours failed.",
                 "detail": str(e)
             }
         }, 500
