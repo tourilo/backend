@@ -1,7 +1,5 @@
 import uuid
-
 from werkzeug.security import generate_password_hash, check_password_hash
-
 from app.extensions import db
 
 user_favorite_plans = db.Table(
@@ -23,8 +21,8 @@ class User(db.Model):
     password_hash = db.Column(db.String(200), nullable=True)
     first_name = db.Column(db.String(100), nullable=True)
     last_name = db.Column(db.String(100), nullable=True)
-    age = db.Column(db.Integer, nullable=True)
-    birthday = db.Column(db.JSON, nullable=True)
+    birthday = db.Column(db.Date, nullable=True)  # Changed to Date type for better date handling
+    gender = db.Column(db.String(20), nullable=True)  # e.g., 'male', 'female', 'other'
     email = db.Column(db.String(100), nullable=True)
     role = db.Column(db.String(100), nullable=False)
 
@@ -51,7 +49,8 @@ class User(db.Model):
             "username": self.username,
             "first_name": self.first_name,
             "last_name": self.last_name,
-            "age": self.age,
+            "birthday": self.birthday.isoformat() if self.birthday else None,
+            "gender": self.gender,
             "email": self.email,
             "role": self.role
         }

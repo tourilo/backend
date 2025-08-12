@@ -1,8 +1,8 @@
 """recreate migration
 
-Revision ID: 01e82c1fa8f1
+Revision ID: 61e5012ee3ab
 Revises: 
-Create Date: 2025-07-25 14:08:06.429167
+Create Date: 2025-08-12 18:56:46.994266
 
 """
 from alembic import op
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision = '01e82c1fa8f1'
+revision = '61e5012ee3ab'
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -31,6 +31,7 @@ def upgrade():
     sa.Column('title', sa.String(length=255), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('default_examination', sa.Boolean(), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_table('home_page_section',
@@ -46,9 +47,14 @@ def upgrade():
     sa.Column('id', sa.String(length=36), nullable=False),
     sa.Column('title', sa.String(length=255), nullable=False),
     sa.Column('message', sa.Text(), nullable=False),
-    sa.Column('user_id', sa.String(length=36), nullable=False),
+    sa.Column('sender_id', sa.String(length=36), nullable=False),
+    sa.Column('receiver_id', sa.String(length=36), nullable=False),
+    sa.Column('priority', sa.String(length=20), nullable=True),
+    sa.Column('type', sa.String(length=50), nullable=True),
+    sa.Column('link', sa.String(length=500), nullable=True),
     sa.Column('is_read', sa.Boolean(), nullable=True),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_table('plan',
@@ -115,13 +121,31 @@ def upgrade():
     sa.Column('password_hash', sa.String(length=200), nullable=True),
     sa.Column('first_name', sa.String(length=100), nullable=True),
     sa.Column('last_name', sa.String(length=100), nullable=True),
-    sa.Column('age', sa.Integer(), nullable=True),
-    sa.Column('birthday', sa.JSON(), nullable=True),
+    sa.Column('birthday', sa.Date(), nullable=True),
+    sa.Column('gender', sa.String(length=20), nullable=True),
     sa.Column('email', sa.String(length=100), nullable=True),
     sa.Column('role', sa.String(length=100), nullable=False),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('username')
     )
+    op.create_table('answer',
+    sa.Column('id', sa.String(length=36), nullable=False),
+    sa.Column('exam_id', sa.String(length=36), nullable=False),
+    sa.Column('question_id', sa.String(length=36), nullable=False),
+    sa.Column('user_id', sa.String(length=36), nullable=False),
+    sa.Column('answer', sa.Text(), nullable=True),
+    sa.Column('attempt_no', sa.Integer(), nullable=False),
+    sa.Column('submitted_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
+    sa.ForeignKeyConstraint(['exam_id'], ['examination.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['question_id'], ['question.id'], ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('exam_id', 'question_id', 'user_id', 'attempt_no', name='uq_answer_attempt')
+    )
+    with op.batch_alter_table('answer', schema=None) as batch_op:
+        batch_op.create_index('ix_answer_latest_lookup', ['exam_id', 'user_id', 'question_id', 'attempt_no'], unique=False)
+        batch_op.create_index('ix_answer_user_exam_time', ['user_id', 'exam_id', 'submitted_at'], unique=False)
+
     op.create_table('examination_question',
     sa.Column('examination_id', sa.String(length=36), nullable=False),
     sa.Column('question_id', sa.String(length=36), nullable=False),
@@ -135,7 +159,7 @@ def upgrade():
     sa.Column('title', sa.String(length=255), nullable=False),
     sa.Column('message', sa.Text(), nullable=False),
     sa.Column('status', sa.String(length=50), nullable=False),
-    sa.Column('created_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
     sa.ForeignKeyConstraint(['user_id'], ['user.id'], ),
     sa.PrimaryKeyConstraint('id')
@@ -161,6 +185,11 @@ def downgrade():
     op.drop_table('user_favorite_plans')
     op.drop_table('ticket')
     op.drop_table('examination_question')
+    with op.batch_alter_table('answer', schema=None) as batch_op:
+        batch_op.drop_index('ix_answer_user_exam_time')
+        batch_op.drop_index('ix_answer_latest_lookup')
+
+    op.drop_table('answer')
     op.drop_table('user')
     op.drop_table('tour')
     op.drop_table('question')

@@ -1,16 +1,26 @@
 import os
 import random
+from datetime import date
 
 from flask_jwt_extended import create_access_token, create_refresh_token
 from kavenegar import *
 from sqlalchemy import and_
-from sqlalchemy import func
 
 from app.extensions import db
 from app.models.plan import Plan
 from app.models.tour import Tour
 from app.models.user import User
 from app.redis_conf import redis_config
+
+
+def _parse_iso_date(value):
+    if not value:
+        return None
+    try:
+        # accepts "YYYY-MM-DD"
+        return date.fromisoformat(value)
+    except Exception:
+        return None
 
 
 def verify_user(username):
@@ -174,48 +184,36 @@ def register(user_id, password):
 def update(user_id, data):
     user = User.query.get(user_id)
     if not user:
-        return {
-            "error": {
-                "en": "User not found",
-                "fa": "کاربر یافت نشد"
-            }
-        }, 404
+        return {"error": {"en": "User not found", "fa": "کاربر یافت نشد"}}, 404
 
-    updatable_fields = ['first_name', 'last_name', 'age', 'email']
+    updatable_fields = ['first_name', 'last_name', 'email', 'gender', 'birthday']  # <- updated
 
     updated = False
     for field in updatable_fields:
         if field in data:
-            setattr(user, field, data[field])
+            if field == "birthday":
+                bday = _parse_iso_date(data["birthday"])
+                if data["birthday"] and not bday:
+                    return {"error": {"en": "Invalid birthday format. Use YYYY-MM-DD",
+                                      "fa": "فرمت تاریخ تولد نامعتبر است (YYYY-MM-DD)"}}, 400
+                setattr(user, "birthday", bday)
+            else:
+                setattr(user, field, data[field])
             updated = True
 
-    if not updated:
-        return {
-            "error": {
-                "en": "No valid fields provided to update",
-                "fa": "فیلدهای معتبری برای به‌روزرسانی ارائه نشده است"
-            }
-        }, 400
+    if not updated and not data.get('password'):
+        return {"error": {"en": "No valid fields provided to update",
+                          "fa": "فیلدهای معتبری برای به‌روزرسانی ارائه نشده است"}}, 400
 
-    password = data.get('password')
-    if password:
+    if data.get('password'):
         user.set_password(data['password'])
+
     try:
         db.session.commit()
-        return {
-            "message": {
-                "en": "User updated successfully",
-                "fa": "کاربر با موفقیت به‌روزرسانی شد"
-            }
-        }, 202
-    except Exception as e:
+        return {"message": {"en": "User updated successfully", "fa": "کاربر با موفقیت به‌روزرسانی شد"}}, 202
+    except Exception:
         db.session.rollback()
-        return {
-            "error": {
-                "en": "Update failed",
-                "fa": "به‌روزرسانی انجام نشد"
-            }
-        }, 500
+        return {"error": {"en": "Update failed", "fa": "به‌روزرسانی انجام نشد"}}, 500
 
 
 def refresh(user_id):
@@ -284,14 +282,20 @@ def get_all_admins(page=1, page_size=10, filters=None):
 
         filter_clauses.append(User.role == "admin")
 
-        allowed_fields = {
-            "username", "first_name", "last_name", "email", "age"
-        }
+        # removed 'age', added 'gender', 'birthday'
+        allowed_fields = {"username", "first_name", "last_name", "email", "gender", "birthday"}
 
         for key, value in filters.items():
             if key in allowed_fields:
                 column_attr = getattr(User, key)
-                if isinstance(column_attr.type.python_type, str):
+                if key == "birthday":
+                    bday = _parse_iso_date(value)
+                    if bday:
+                        filter_clauses.append(column_attr == bday)
+                    else:
+                        # ignore invalid date filter
+                        pass
+                elif hasattr(column_attr.type, "python_type") and column_attr.type.python_type is str:
                     filter_clauses.append(column_attr.ilike(f"%{value}%"))
                 else:
                     filter_clauses.append(column_attr == value)
@@ -299,12 +303,7 @@ def get_all_admins(page=1, page_size=10, filters=None):
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
 
-        pagination = query.order_by(User.username.asc()).paginate(
-            page=page,
-            per_page=page_size,
-            error_out=False
-        )
-
+        pagination = query.order_by(User.username.asc()).paginate(page=page, per_page=page_size, error_out=False)
         result = [user.to_dict() for user in pagination.items]
 
         return {
@@ -318,14 +317,8 @@ def get_all_admins(page=1, page_size=10, filters=None):
                 "has_prev": pagination.has_prev
             }
         }, 200
-
-    except Exception as e:
-        return {
-            "error": {
-                "en": "Fetch admins failed",
-                "fa": "دریافت مدیران ناموفق بود"
-            }
-        }, 500
+    except Exception:
+        return {"error": {"en": "Fetch admins failed", "fa": "دریافت مدیران ناموفق بود"}}, 500
 
 
 def get_all_users(page=1, page_size=10, filters=None):
@@ -336,14 +329,17 @@ def get_all_users(page=1, page_size=10, filters=None):
 
         filter_clauses.append(User.role == "user")
 
-        allowed_fields = {
-            "username", "first_name", "last_name", "email", "age"
-        }
+        # removed 'age', added 'gender', 'birthday'
+        allowed_fields = {"username", "first_name", "last_name", "email", "gender", "birthday"}
 
         for key, value in filters.items():
             if key in allowed_fields:
                 column_attr = getattr(User, key)
-                if isinstance(column_attr.type.python_type, str):
+                if key == "birthday":
+                    bday = _parse_iso_date(value)
+                    if bday:
+                        filter_clauses.append(column_attr == bday)
+                elif hasattr(column_attr.type, "python_type") and column_attr.type.python_type is str:
                     filter_clauses.append(column_attr.ilike(f"%{value}%"))
                 else:
                     filter_clauses.append(column_attr == value)
@@ -351,12 +347,7 @@ def get_all_users(page=1, page_size=10, filters=None):
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
 
-        pagination = query.order_by(User.username.asc()).paginate(
-            page=page,
-            per_page=page_size,
-            error_out=False
-        )
-
+        pagination = query.order_by(User.username.asc()).paginate(page=page, per_page=page_size, error_out=False)
         result = [user.to_dict() for user in pagination.items]
 
         return {
@@ -370,14 +361,8 @@ def get_all_users(page=1, page_size=10, filters=None):
                 "has_prev": pagination.has_prev
             }
         }, 200
-
-    except Exception as e:
-        return {
-            "error": {
-                "en": "Fetch users failed",
-                "fa": "دریافت کاربران ناموفق بود"
-            }
-        }, 500
+    except Exception:
+        return {"error": {"en": "Fetch users failed", "fa": "دریافت کاربران ناموفق بود"}}, 500
 
 
 def update_favorites(user_id, data):
@@ -509,68 +494,42 @@ def update_admin(data):
     admin_id = data['admin_id']
     admin = User.query.get(admin_id)
     if not admin or admin.role != "admin":
-        return {
-            "error": {
-                "en": "Admin not found",
-                "fa": "مدیر یافت نشد"
-            }
-        }, 404
+        return {"error": {"en": "Admin not found", "fa": "مدیر یافت نشد"}}, 404
 
-    # Disallow changing role away from admin
     if "role" in data and data.get("role") != "admin":
-        return {
-            "error": {
-                "en": "Changing role is not allowed for this endpoint",
-                "fa": "تغییر نقش در این عملیات مجاز نیست"
-            }
-        }, 400
+        return {"error": {"en": "Changing role is not allowed for this endpoint",
+                          "fa": "تغییر نقش در این عملیات مجاز نیست"}}, 400
 
-    # Username uniqueness check if changed
     if "username" in data:
         new_username = (data.get("username") or "").strip()
         if not new_username:
-            return {
-                "error": {
-                    "en": "Username cannot be empty",
-                    "fa": "نام کاربری نمی‌تواند خالی باشد"
-                }
-            }, 400
+            return {"error": {"en": "Username cannot be empty", "fa": "نام کاربری نمی‌تواند خالی باشد"}}, 400
         existing = User.query.filter(User.username == new_username, User.id != admin.id).first()
         if existing:
-            return {
-                "error": {
-                    "en": "Username already exists",
-                    "fa": "نام کاربری قبلاً ثبت شده است"
-                }
-            }, 409
+            return {"error": {"en": "Username already exists", "fa": "نام کاربری قبلاً ثبت شده است"}}, 409
         admin.username = new_username
 
-    # Updatable fields
-    for f in ["first_name", "last_name", "email", "age"]:
+    # updatable fields (removed age, added gender, birthday)
+    for f in ["first_name", "last_name", "email", "gender", "birthday"]:
         if f in data:
-            setattr(admin, f, data.get(f))
+            if f == "birthday":
+                bday = _parse_iso_date(data["birthday"])
+                if data["birthday"] and not bday:
+                    return {"error": {"en": "Invalid birthday format. Use YYYY-MM-DD",
+                                      "fa": "فرمت تاریخ تولد نامعتبر است (YYYY-MM-DD)"}}, 400
+                setattr(admin, "birthday", bday)
+            else:
+                setattr(admin, f, data.get(f))
 
-    # Password
-    if "password" in data and data.get("password"):
+    if data.get("password"):
         admin.set_password(data["password"])
 
     try:
         db.session.commit()
-        return {
-            "message": {
-                "en": "Admin updated successfully",
-                "fa": "مدیر با موفقیت به‌روزرسانی شد"
-            }
-        }, 202
+        return {"message": {"en": "Admin updated successfully", "fa": "مدیر با موفقیت به‌روزرسانی شد"}}, 202
     except Exception as e:
         db.session.rollback()
-        return {
-            "error": {
-                "en": "Update admin failed",
-                "fa": "به‌روزرسانی مدیر ناموفق بود",
-                "detail": str(e)
-            }
-        }, 500
+        return {"error": {"en": "Update admin failed", "fa": "به‌روزرسانی مدیر ناموفق بود", "detail": str(e)}}, 500
 
 
 def delete_admin(admin_id):
