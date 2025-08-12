@@ -33,7 +33,6 @@ class Notification(db.Model):
             "type": self.type,
             "link": self.link,
             "is_read": self.is_read,
-            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None
         }

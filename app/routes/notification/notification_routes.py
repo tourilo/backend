@@ -114,8 +114,18 @@ def create_bulk_notifications_for_all_users_route():
 
 
 @notification_bp.route("/user/<notification_id>", methods=["GET"])
+@roles_required("admin", "manager", "user")
 @jwt_required()
 def get_one_notification(notification_id):
     user_id = get_jwt_identity()  # get current authenticated user ID
     resp, code = notification_service.get_and_mark_notification_as_read(notification_id, user_id)
+    return jsonify(resp), code
+
+
+@notification_bp.route("/unread/count", methods=["GET"])
+@roles_required("admin", "manager", "user")
+@jwt_required()
+def unread_notifications_count():
+    user_id = get_jwt_identity()
+    resp, code = notification_service.get_unread_notifications_count(user_id)
     return jsonify(resp), code

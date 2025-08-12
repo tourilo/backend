@@ -209,3 +209,37 @@ def update_default_exam(exam_id):
                 "fa": "به‌روزرسانی آزمون پیش‌فرض انجام نشد"
             }
         }, 500
+
+
+def get_default_exam():
+    try:
+        # Try explicit default
+        exam = Examination.query.filter_by(default_examination=True).first()
+        is_fallback = False
+
+        # Fallback to latest created if no default is set
+        if not exam:
+            exam = Examination.query.order_by(Examination.created_at.desc()).first()
+            is_fallback = True if exam else False
+
+        if not exam:
+            return {
+                "error": {
+                    "en": "No examinations found",
+                    "fa": "هیچ آزمونی یافت نشد"
+                }
+            }, 404
+
+        payload = exam.to_dict()
+        payload["is_fallback"] = is_fallback  # tells caller if default wasn’t explicitly set
+
+        return payload, 200
+
+    except Exception as e:
+        return {
+            "error": {
+                "en": "Failed to fetch default examination",
+                "fa": "دریافت آزمون پیش‌فرض ناموفق بود",
+                "detail": str(e)
+            }
+        }, 500

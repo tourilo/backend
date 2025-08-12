@@ -1,5 +1,5 @@
 import datetime as dt
-
+from sqlalchemy import case
 from app.extensions import db
 from app.models.notification import Notification
 
@@ -106,12 +106,10 @@ def get_all_notifications(page=1, page_size=10, filters=None):
 
         # Sort: most recent first; as secondary, urgent first within same timestamp
         # (map priority to weight: urgent>high>normal>low)
-        priority_weight = db.case(
-            (
-                (Notification.priority == "urgent", 4),
-                (Notification.priority == "high", 3),
-                (Notification.priority == "normal", 2),
-            ),
+        priority_weight = case(
+            (Notification.priority == "urgent", 4),
+            (Notification.priority == "high", 3),
+            (Notification.priority == "normal", 2),
             else_=1
         )
         pagination = query.order_by(Notification.created_at.desc(), priority_weight.desc()).paginate(
@@ -314,19 +312,17 @@ def get_user_notifications(user_id, page=1, page_size=10, filters=None):
         if created_to:
             query = query.filter(Notification.created_at <= created_to)
 
-        # Sort: unread first -> newest -> priority (urgent>high>normal>low)
-        read_weight = db.case(((Notification.is_read == True, 1),), else_=0)  # unread=0, read=1
-        priority_weight = db.case(
-            ((Notification.priority == "urgent", 4),
-             (Notification.priority == "high", 3),
-             (Notification.priority == "normal", 2)),
+        priority_weight = case(
+            (Notification.priority == "urgent", 4),
+            (Notification.priority == "high", 3),
+            (Notification.priority == "normal", 2),
             else_=1
         )
 
         pagination = query.order_by(
-            read_weight.asc(),  # unread first
-            Notification.created_at.desc(),  # newest next
-            priority_weight.desc()  # then priority
+            Notification.is_read.asc(),
+            Notification.created_at.desc(),
+            priority_weight.desc()
         ).paginate(page=page, per_page=page_size, error_out=False)
 
         return {
@@ -487,6 +483,33 @@ def get_and_mark_notification_as_read(notification_id, user_id):
             "error": {
                 "fa": "خطا در دریافت اعلان",
                 "en": "Failed to fetch notification",
+                "detail": str(e)
+            }
+        }, 500
+
+
+def get_unread_notifications_count(user_id):
+    """
+    Get the count of unread notifications for a specific user.
+    """
+    try:
+        if not user_id:
+            return {"error": {"fa": "شناسه کاربر الزامی است", "en": "user_id is required"}}, 400
+
+        count = Notification.query.filter(
+            Notification.receiver_id == user_id,
+            Notification.is_read == False
+        ).count()
+
+        return {
+            "count": count
+        }, 200
+
+    except Exception as e:
+        return {
+            "error": {
+                "fa": "خطا در دریافت تعداد اعلان‌های خوانده نشده",
+                "en": "Failed to fetch unread notification count",
                 "detail": str(e)
             }
         }, 500
