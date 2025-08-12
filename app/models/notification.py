@@ -27,7 +27,7 @@ class Notification(db.Model):
             "id": self.id,
             "title": self.title,
             "message": self.message,
-            "user_id": self.user_id,
+            "sender_id": self.sender_id,
             "receiver_id": self.receiver_id,
             "priority": self.priority,
             "type": self.type,
