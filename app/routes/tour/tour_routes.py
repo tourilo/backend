@@ -33,22 +33,6 @@ def get_all_tours_with_likes():
     response, code = tour_service.get_all_tours_base_on_users(page, page_size, user_id, filters)
     return jsonify(response), code
 
-@tour_bp.route("/admin-panel", methods=["GET"])
-@jwt_required()
-@roles_required("admin", "manager")
-def get_all_tours_for_admin_panel():
-    page = int(request.args.get("page", 1))
-    page_size = int(request.args.get("page_size", 10))
-
-    filters = {
-        key: value
-        for key, value in request.args.items()
-        if key not in ["page", "page_size"]
-    }
-
-    response, code = tour_service.get_all_tours_for_update(page, page_size, filters)
-    return jsonify(response), code
-
 
 @tour_bp.route("/", methods=["GET"])
 def get_all_tours():
@@ -61,7 +45,7 @@ def get_all_tours():
         if key not in ["page", "page_size"]
     }
 
-    response, code = tour_service.get_all_tours_for_all(page, page_size, filters)
+    response, code = tour_service.get_all_tours(page, page_size, filters)
     return jsonify(response), code
 
 
