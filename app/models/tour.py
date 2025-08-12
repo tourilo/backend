@@ -24,6 +24,7 @@ class Tour(db.Model):
     accommodation = db.Column(db.String(255), nullable=True)
     main_image_url = db.Column(db.String(512), nullable=True)
     gallery_images = db.Column(db.JSON, nullable=True)
+    enabled = db.Column(db.Boolean, nullable=False, default=True)
 
     def __repr__(self):
         return f"<Tour {self.title} | {self.duration_days}d/{self.duration_nights}n | ID: {self.id}>"
@@ -51,4 +52,5 @@ class Tour(db.Model):
             "accommodation": self.accommodation,
             "main_image_url": self.main_image_url,
             "gallery_images": self.gallery_images,
+            "enabled": self.enabled,
         }
