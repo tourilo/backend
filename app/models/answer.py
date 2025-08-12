@@ -22,6 +22,7 @@ class Answer(db.Model):
 
     # The user's answer (text/JSON). If you store structured data, switch to JSON.
     answer = db.Column(db.Text, nullable=True)
+    question_title = db.Column(db.Text, nullable=True)
 
     # Attempt number: 1, 2, 3, ... (user may answer multiple times)
     attempt_no = db.Column(db.Integer, nullable=False, default=1)
@@ -52,6 +53,7 @@ class Answer(db.Model):
             "question_id": self.question_id,
             "user_id": self.user_id,
             "answer": self.answer,
+            "question_title": self.question_title,
             "attempt_no": self.attempt_no,
             "submitted_at": self.submitted_at.isoformat() if self.submitted_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None

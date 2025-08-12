@@ -13,6 +13,7 @@ from .models import user
 from .routes.answer.answer_routes import answers_bp
 from .routes.home_page.home_page_routes import home_page_bp
 from .routes.notification.notification_routes import notification_bp
+from .routes.prompt.prompt_routes import prompt_bp
 from .routes.ticket.ticket_routes import ticket_bp
 
 
@@ -36,6 +37,7 @@ def create_app():
     app.register_blueprint(notification_bp)
     app.register_blueprint(ticket_bp)
     app.register_blueprint(answers_bp)
+    app.register_blueprint(prompt_bp)
 
     # Enable CORS
     CORS(app,

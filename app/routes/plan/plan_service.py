@@ -5,6 +5,7 @@ from app.extensions import db
 from app.models.plan import Plan
 from app.models.user import User
 from app.models.user import user_favorite_plans
+from app.routes.answer.answer_service import get_latest_answers_for_user
 
 
 def create_plan(data):
@@ -191,3 +192,33 @@ def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None
                 "detail": str(e)
             }
         }, 500
+
+
+import json
+
+def generate_plan(user_id):
+    answers, code = get_latest_answers_for_user(user_id)
+    if code != 200:
+        return answers, code
+
+    # Keep only question_title + answer as objects
+    qa_items = []
+    for a in answers or []:
+        q = (a.get("question_title") or "").strip()
+        ans = (a.get("answer") or "").strip()
+        if q or ans:
+            qa_items.append({"question_title": q, "answer": ans})
+
+    qa_json = json.dumps({"qa": qa_items}, ensure_ascii=False, indent=2)
+
+    prompt = (
+        "در زیر مجموعه‌ای از سؤال‌ها و پاسخ‌ها را به‌صورت JSON دریافت می‌کنی. "
+        "این اطلاعات را نگه‌دار و فقط بر اساس آن‌ها خروجی بده.\n\n"
+        f"{qa_json}\n\n"
+        "نکات:\n"
+        "1) از خودت چیزی اضافه نکن.\n"
+        "2) اگر داده‌ای ناقص بود، از همان استفاده کن.\n"
+        "3) خروجی را خلاصه، دقیق و ساخت‌یافته ارائه بده."
+    )
+
+    return {"prompt": prompt}, 200

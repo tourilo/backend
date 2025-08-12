@@ -83,3 +83,12 @@ def get_user_plans():
     user_id = get_jwt_identity()
     response, code = plan_service.get_user_plans(user_id)
     return jsonify(response), code
+
+
+@plan_bp.route("/generate-plan", methods=["POST"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def generate_plans():
+    user_id = get_jwt_identity()
+    response, code = plan_service.generate_plan(user_id)
+    return jsonify(response), code

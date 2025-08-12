@@ -18,12 +18,16 @@ def save_answer(user_id, data):
         exam_id = data.get("exam_id")
         question_id = data.get("question_id")
         answer_text = data.get("answer")
+        question_title = data.get("question_title")
 
         if not question_id:
             return {"error": {"en": "question_id is required", "fa": "question_id الزامی است"}}, 400
 
         if not exam_id:
             return {"error": {"en": "exam_id is required", "fa": "exam_id الزامی است"}}, 400
+
+        if not question_title:
+            return {"error": {"en": "question_title is required", "fa": "question_title الزامی است"}}, 400
 
         if not answer_text:
             return {"error": {"en": "answer_text is required", "fa": "answer_text الزامی است"}}, 400
@@ -34,7 +38,8 @@ def save_answer(user_id, data):
             question_id=question_id,
             user_id=user_id,
             answer=answer_text,
-            attempt_no=attempt_no
+            attempt_no=attempt_no,
+            question_title=question_title
         )
         db.session.add(ans)
         db.session.commit()
@@ -47,6 +52,8 @@ def save_answer(user_id, data):
 def get_latest_answers_for_user(user_id):
     # Subquery: latest attempt per (exam_id, question_id, user_id)
     exam = Examination.query.filter_by(default_examination=True).first()
+    if exam is None:
+        return {"error": {"en": "No Default Exam Exist", "fa": "آزمون پیش فرض وجود ندارد"}}, 500
     exam_id = exam.id
     subq = (
         db.session.query(
