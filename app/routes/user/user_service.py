@@ -3,12 +3,13 @@ import random
 
 from flask_jwt_extended import create_access_token, create_refresh_token
 from kavenegar import *
-from sqlalchemy import and_, or_
+from sqlalchemy import and_
+from sqlalchemy import func
 
 from app.extensions import db
-from app.models.user import User
-from app.models.tour import Tour
 from app.models.plan import Plan
+from app.models.tour import Tour
+from app.models.user import User
 from app.redis_conf import redis_config
 
 
@@ -502,3 +503,101 @@ def update_password(user_id, data):
                     "fa": "به‌روزرسانی انجام نشد"
                 }
             }, 500
+
+
+def update_admin(data):
+    admin_id = data['admin_id']
+    admin = User.query.get(admin_id)
+    if not admin or admin.role != "admin":
+        return {
+            "error": {
+                "en": "Admin not found",
+                "fa": "مدیر یافت نشد"
+            }
+        }, 404
+
+    # Disallow changing role away from admin
+    if "role" in data and data.get("role") != "admin":
+        return {
+            "error": {
+                "en": "Changing role is not allowed for this endpoint",
+                "fa": "تغییر نقش در این عملیات مجاز نیست"
+            }
+        }, 400
+
+    # Username uniqueness check if changed
+    if "username" in data:
+        new_username = (data.get("username") or "").strip()
+        if not new_username:
+            return {
+                "error": {
+                    "en": "Username cannot be empty",
+                    "fa": "نام کاربری نمی‌تواند خالی باشد"
+                }
+            }, 400
+        existing = User.query.filter(User.username == new_username, User.id != admin.id).first()
+        if existing:
+            return {
+                "error": {
+                    "en": "Username already exists",
+                    "fa": "نام کاربری قبلاً ثبت شده است"
+                }
+            }, 409
+        admin.username = new_username
+
+    # Updatable fields
+    for f in ["first_name", "last_name", "email", "age"]:
+        if f in data:
+            setattr(admin, f, data.get(f))
+
+    # Password
+    if "password" in data and data.get("password"):
+        admin.set_password(data["password"])
+
+    try:
+        db.session.commit()
+        return {
+            "message": {
+                "en": "Admin updated successfully",
+                "fa": "مدیر با موفقیت به‌روزرسانی شد"
+            }
+        }, 202
+    except Exception as e:
+        db.session.rollback()
+        return {
+            "error": {
+                "en": "Update admin failed",
+                "fa": "به‌روزرسانی مدیر ناموفق بود",
+                "detail": str(e)
+            }
+        }, 500
+
+
+def delete_admin(admin_id):
+    admin = User.query.get(admin_id)
+    if not admin or admin.role != "admin":
+        return {
+            "error": {
+                "en": "Admin not found",
+                "fa": "مدیر یافت نشد"
+            }
+        }, 404
+
+    try:
+        db.session.delete(admin)
+        db.session.commit()
+        return {
+            "message": {
+                "en": "Admin deleted successfully",
+                "fa": "مدیر با موفقیت حذف شد"
+            }
+        }, 204
+    except Exception as e:
+        db.session.rollback()
+        return {
+            "error": {
+                "en": "Delete admin failed",
+                "fa": "حذف مدیر ناموفق بود",
+                "detail": str(e)
+            }
+        }, 500

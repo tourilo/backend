@@ -113,6 +113,23 @@ def create_admin():
     return jsonify(response), code
 
 
+@user_bp.route("/update-admin", methods=["PUT"])
+@jwt_required()
+@roles_required("manager")
+def update_admin():
+    data = request.get_json()
+    response, code = user_service.update_admin(data)
+    return jsonify(response), code
+
+
+@user_bp.route("/delete-admin/<admin_id>", methods=["DELETE"])
+@jwt_required()
+@roles_required("manager")
+def delete_admin(admin_id):
+    response, code = user_service.delete_admin(admin_id)
+    return jsonify(response), code
+
+
 @user_bp.route("/admins", methods=["GET"])
 @jwt_required()
 @roles_required("manager")
