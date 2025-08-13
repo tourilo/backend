@@ -1,13 +1,16 @@
 import json
+import re
 
+import requests
 from dateutil.parser import isoparse
 from sqlalchemy import and_
-from app.routes.prompt import prompt_service
+
 from app.extensions import db
 from app.models.plan import Plan
 from app.models.user import User
 from app.models.user import user_favorite_plans
 from app.routes.answer.answer_service import get_latest_answers_for_user
+from app.routes.prompt import prompt_service
 
 
 def create_plan(data):
@@ -196,22 +199,12 @@ def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None
         }, 500
 
 
-import json
-import re
-import requests
-from dateutil.parser import isoparse
-
-from app.extensions import db
-from app.models.plan import Plan
-from app.routes.prompt import prompt_service
-
-CDN_BASE = "https://cdn.yourapp.com"
-
 def _slugify(text: str) -> str:
     text = (text or "").strip().lower()
     text = re.sub(r"[^\w\s-]", "", text)
     text = re.sub(r"[\s_]+", "-", text)
     return text or "destination"
+
 
 def _normalize_plan(p: dict, user_id: str) -> dict:
     # Enforce user_id
@@ -241,23 +234,12 @@ def _normalize_plan(p: dict, user_id: str) -> dict:
     except Exception:
         raise ValueError("start_date must be ISO-8601 with timezone")
 
-    # Images: ensure exactly 4 gallery images; set main_image if missing
-    dest_slug = _slugify(p.get("destination") or "")
-    gallery = p.get("gallery_images") or []
-
-    # pad placeholders to 4
-    while len(gallery) < 4:
-        gallery.append(f"{CDN_BASE}/trips/{dest_slug}/placeholder-{len(gallery)+1}.jpg")
-    p["gallery_images"] = gallery[:4]
-
-    if not p.get("main_image_url"):
-        p["main_image_url"] = p["gallery_images"][0]
-
     # Days sanity (optional)
     if p.get("days") is not None and not isinstance(p["days"], list):
         raise ValueError("days must be an array or null")
 
     return p
+
 
 def generate_plan(user_id):
     # 1) Fetch latest answers
@@ -276,7 +258,7 @@ def generate_plan(user_id):
     qa_json = json.dumps({"qa": qa_items}, ensure_ascii=False, indent=2)
 
     # 3) Fetch latest prompt hint for this user (FIX: pass user_id)
-    hint_obj, hint_code = prompt_service.get_latest_prompt(user_id)
+    hint_obj, hint_code = prompt_service.get_latest_prompt()
     hint_text = ""
     if hint_code == 200 and isinstance(hint_obj, dict):
         hint_text = (hint_obj.get("text") or "").strip()
@@ -293,7 +275,7 @@ def generate_plan(user_id):
         "## الزامات پاسخ (خیلی مهم):\n"
         "1) خروجی را **فقط** یک JSON معتبر برگردان، بدون هیچ متن اضافی قبل یا بعد.\n"
         "2) JSON باید **دقیقاً** با فیلدهای مدل Plan زیر هم‌خوان باشد.\n"
-        "3) `start_date` را به فرمت ISO-8601 با timezone (مثل: 2025-09-10T09:00:00+03:30) بده.\n"
+        "3) `start_date` باید یک رشته تاریخ معتبر به فرمت ISO-8601 با timezone باشد (مثل: 2025-09-10T09:00:00+03:30) و حتماً **حداقل ۱۵ روز بعد از تاریخ فعلی** باشد.\n"
         "4) `duration_days` و `duration_nights` باید اعداد صحیح و سازگار با برنامه باشند.\n"
         "5) اگر برخی داده‌ها در Q&A نبود، با حداقل مفروضات واقع‌بینانه و سازگار مقداردهی کن (اما از خودت داستان‌پردازی نکن).\n"
         "6) فیلد `days` باید یک آرایه از روزها باشد. هر روز حداقل شامل `day` (int)، `title` (string) و `activities` (آرایه‌ای از توضیحات کوتاه) باشد.\n"
@@ -304,9 +286,7 @@ def generate_plan(user_id):
         "11) مقدار `rating` را همیشه 0 قرار بده و `rating_count` و `number_of_reviews` را در صورت عدم منبع، 0 قرار بده.\n"
         "12) مقدار `difficulty` را بر اساس ماهیت سفر حدس بزن (یکی از «خیلی آسان/آسان/متوسط/سخت»). اگر شهری و سبک است، «آسان» بده. همچنین `difficulty_level` را به‌صورت توصیفی کوتاه مقداردهی کن.\n"
         "13) `main_image_url` را یک URL واحد و `gallery_images` را دقیقا ۴ URL مرتبط با مقصد قرار بده.\n"
-        "14) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n"
-        "اگر مطمئن نیستی، از الگوی مسیر CDN داخلی استفاده کن مثل "
-        "\"https://cdn.yourapp.com/trips/{destination-slug}/...\" و برای نام فایل‌ها از جاذبه‌های شاخص استفاده کن.\n\n"
+        "14) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n\n\n"
 
         "## مدل Plan (فیلدها و نوع داده):\n"
         "{\n"
@@ -339,29 +319,21 @@ def generate_plan(user_id):
         f"{hint_text}"
     )
 
+
     # ---- Call your local GPT API ----
     try:
         gpt_resp = requests.post(
-            "http://localhost:8000/gpt-request",
+            "http://localhost:8500/ask-gpt",
             json={"prompt": prompt},
-            timeout=60
+            timeout=90
         )
         if gpt_resp.status_code != 200:
             return {"error": {"fa": "خطا در GPT", "en": "GPT error", "detail": gpt_resp.text}}, 502
     except Exception as e:
         return {"error": {"fa": "اتصال به GPT ناموفق بود", "en": "GPT connection failed", "detail": str(e)}}, 502
 
-    # Expect the body to be a JSON string shaped like Plan
-    try:
-        plan_dict = gpt_resp.json()
-        if isinstance(plan_dict, dict) and "prompt" in plan_dict and "choices" in plan_dict:
-            # If your proxy returns OpenAI-style envelope, extract content accordingly (adjust if needed)
-            plan_dict = plan_dict["choices"][0]["message"]["content"]
-            plan_dict = json.loads(plan_dict)
-        elif isinstance(plan_dict, str):
-            plan_dict = json.loads(plan_dict)
-    except Exception as e:
-        return {"error": {"fa": "پاسخ GPT JSON معتبر نبود", "en": "Invalid GPT JSON", "detail": str(e)}}, 500
+
+    plan_dict = gpt_resp.json()
 
     # ---- Normalize & enforce rules ----
     try:
