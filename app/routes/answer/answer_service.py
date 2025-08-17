@@ -3,7 +3,7 @@ from sqlalchemy import func, and_
 from app.extensions import db
 from app.models.answer import Answer
 from app.models.examination import Examination
-
+from app.models.examination_question import examination_question
 
 def get_next_attempt_no(exam_id, question_id, user_id):
     max_attempt = db.session.query(func.max(Answer.attempt_no)).filter_by(
@@ -79,4 +79,17 @@ def get_latest_answers_for_user(user_id):
         .all()
     )
 
-    return [r.to_dict() for r in rows], 200
+    total_questions = db.session.query(
+        func.count(examination_question.c.question_id)
+    ).filter(
+        examination_question.c.examination_id == exam.id
+    ).scalar() or 0
+
+    is_filled = total_questions == len(rows)
+
+    return {
+        "answers": [r.to_dict() for r in rows],
+        "total_questions": total_questions,
+        "count_of_answer": len(rows),
+        "is_filled": is_filled
+    }, 200
