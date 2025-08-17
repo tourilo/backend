@@ -80,71 +80,86 @@ def get_latest_answers_for_user(user_id):
         return {"error": {"en": "No Default Exam Exist", "fa": "آزمون پیش فرض وجود ندارد"}}, 500
     exam_id = exam.id
 
-    # 2) Global max attempt for this user in the default exam
-    global_max_attempt = (
-        db.session.query(func.max(Answer.attempt_no))
-        .filter(Answer.exam_id == exam_id, Answer.user_id == user_id)
-        .scalar()
+    # 2) Do we have any draft answers (-1) for this user/exam?
+    has_draft = (
+            db.session.query(Answer.id)
+            .filter(
+                Answer.exam_id == exam_id,
+                Answer.user_id == user_id,
+                Answer.attempt_no == -1
+            )
+            .first()
+            is not None
     )
 
-    if global_max_attempt is None:
-        # No answers at all
-        total_questions = db.session.query(
-            func.count(examination_question.c.question_id)
-        ).filter(
-            examination_question.c.examination_id == exam_id
-        ).scalar() or 0
+    # 3) Determine which attempt to use
+    if has_draft:
+        current_attempt = -1
+    else:
+        global_max_attempt = (
+            db.session.query(func.max(Answer.attempt_no))
+            .filter(Answer.exam_id == exam_id, Answer.user_id == user_id)
+            .scalar()
+        )
+        if global_max_attempt is None:
+            # No answers at all
+            total_questions = (
+                    db.session.query(func.count(examination_question.c.question_id))
+                    .filter(examination_question.c.examination_id == exam_id)
+                    .scalar() or 0
+            )
 
-        return {
-            "attempt_no": None,
-            "answers": [],
-            "total_questions": total_questions,
-            "count_of_answer": 0,
-            "is_filled": False
-        }, 200
+            rows = (
+                db.session.query(Answer)
+                .filter(
+                    Answer.exam_id == exam_id,
+                    Answer.user_id == user_id,
+                    Answer.attempt_no == -1
+                )
+                .all()
+            )
 
-    # 3) Fetch ONLY answers at that global max attempt
+            return {
+                "attempt_no": -1,
+                "answers": [r.to_dict() for r in rows],
+                "total_questions": total_questions,
+                "count_of_answer": len(rows),
+                "is_filled": False
+            }, 200
+        current_attempt = global_max_attempt
+
+    # 4) Fetch ONLY answers at the chosen attempt
     rows = (
         db.session.query(Answer)
         .filter(
             Answer.exam_id == exam_id,
             Answer.user_id == user_id,
-            Answer.attempt_no == global_max_attempt
+            Answer.attempt_no == current_attempt
         )
         .all()
     )
 
-    # 4) Counts
-    total_questions = db.session.query(
-        func.count(examination_question.c.question_id)
-    ).filter(
-        examination_question.c.examination_id == exam_id
-    ).scalar() or 0
+    # 5) Counts
+    total_questions = (
+            db.session.query(func.count(examination_question.c.question_id))
+            .filter(examination_question.c.examination_id == exam_id)
+            .scalar() or 0
+    )
 
-    # Use DISTINCT question count at this attempt to be robust
     answered_questions = (
             db.session.query(func.count(func.distinct(Answer.question_id)))
             .filter(
                 Answer.exam_id == exam_id,
                 Answer.user_id == user_id,
-                Answer.attempt_no == global_max_attempt
+                Answer.attempt_no == current_attempt
             )
             .scalar() or 0
     )
 
     is_filled = total_questions > 0 and answered_questions >= total_questions
 
-    if is_filled:
-        return {
-            "attempt_no": global_max_attempt,
-            "answers": [],
-            "total_questions": total_questions,
-            "count_of_answer": answered_questions,
-            "is_filled": is_filled
-        }, 200
-
     return {
-        "attempt_no": global_max_attempt,
+        "attempt_no": current_attempt,
         "answers": [r.to_dict() for r in rows],
         "total_questions": total_questions,
         "count_of_answer": answered_questions,
