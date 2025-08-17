@@ -134,6 +134,15 @@ def get_latest_answers_for_user(user_id):
 
     is_filled = total_questions > 0 and answered_questions >= total_questions
 
+    if is_filled:
+        return {
+            "attempt_no": global_max_attempt,
+            "answers": [],
+            "total_questions": total_questions,
+            "count_of_answer": answered_questions,
+            "is_filled": is_filled
+        }, 200
+
     return {
         "attempt_no": global_max_attempt,
         "answers": [r.to_dict() for r in rows],
