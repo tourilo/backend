@@ -50,66 +50,99 @@ def save_answer(user_id, data):
         return {"error": {"en": "Save failed", "fa": "ذخیره ناموفق بود", "detail": str(e)}}, 500
 
 
+from sqlalchemy import func, and_
+
+
 def get_latest_answers_for_user(user_id):
-    # Subquery: latest attempt per (exam_id, question_id, user_id)
+    # 1) Find default exam
     exam = Examination.query.filter_by(default_examination=True).first()
     if exam is None:
         return {"error": {"en": "No Default Exam Exist", "fa": "آزمون پیش فرض وجود ندارد"}}, 500
     exam_id = exam.id
-    subq = (
-        db.session.query(
-            Answer.question_id,
-            func.max(Answer.attempt_no).label("max_attempt")
-        )
+
+    # 2) Global max attempt for this user in the default exam
+    global_max_attempt = (
+        db.session.query(func.max(Answer.attempt_no))
         .filter(Answer.exam_id == exam_id, Answer.user_id == user_id)
-        .group_by(Answer.question_id)
-        .subquery()
+        .scalar()
     )
 
-    # Join to fetch the full Answer rows
+    if global_max_attempt is None:
+        # No answers at all
+        total_questions = db.session.query(
+            func.count(examination_question.c.question_id)
+        ).filter(
+            examination_question.c.examination_id == exam_id
+        ).scalar() or 0
+
+        return {
+            "attempt_no": None,
+            "answers": [],
+            "total_questions": total_questions,
+            "count_of_answer": 0,
+            "is_filled": False
+        }, 200
+
+    # 3) Fetch ONLY answers at that global max attempt
     rows = (
         db.session.query(Answer)
-        .join(
-            subq,
-            and_(
-                Answer.question_id == subq.c.question_id,
-                Answer.attempt_no == subq.c.max_attempt
-            )
+        .filter(
+            Answer.exam_id == exam_id,
+            Answer.user_id == user_id,
+            Answer.attempt_no == global_max_attempt
         )
-        .filter(Answer.exam_id == exam_id, Answer.user_id == user_id)
         .all()
     )
 
+    # 4) Counts
     total_questions = db.session.query(
         func.count(examination_question.c.question_id)
     ).filter(
-        examination_question.c.examination_id == exam.id
+        examination_question.c.examination_id == exam_id
     ).scalar() or 0
 
-    is_filled = total_questions == len(rows)
+    # Use DISTINCT question count at this attempt to be robust
+    answered_questions = (
+            db.session.query(func.count(func.distinct(Answer.question_id)))
+            .filter(
+                Answer.exam_id == exam_id,
+                Answer.user_id == user_id,
+                Answer.attempt_no == global_max_attempt
+            )
+            .scalar() or 0
+    )
+
+    is_filled = total_questions > 0 and answered_questions >= total_questions
 
     return {
+        "attempt_no": global_max_attempt,
         "answers": [r.to_dict() for r in rows],
         "total_questions": total_questions,
-        "count_of_answer": len(rows),
+        "count_of_answer": answered_questions,
         "is_filled": is_filled
     }, 200
 
 
 def get_latest_attempt_answers_for_user(user_id, exam_id=None):
-    max_attempt_query = db.session.query(func.max(Answer.attempt_no)).filter(
-        Answer.user_id == user_id
-    )
-    if exam_id:
-        max_attempt_query = max_attempt_query.filter(Answer.exam_id == exam_id)
+    exam = Examination.query.filter_by(default_examination=True).first()
+    if exam is None:
+        return {"error": {"en": "No Default Exam Exist", "fa": "آزمون پیش فرض وجود ندارد"}}, 500
+    exam_id = exam.id
 
-    max_attempt = max_attempt_query.scalar()
-    if max_attempt is None:
-        return {"error": {"en": "No answers found", "fa": "هیچ پاسخی یافت نشد"}}, 404
+    global_max_attempt = (
+            db.session.query(func.max(Answer.attempt_no))
+            .filter(
+                Answer.exam_id == exam_id,
+                Answer.user_id == user_id
+            )
+            .scalar() or 0
+    )
+    if global_max_attempt is None:
+        return {"error": {"en": "No Answer Found", "fa": "پاسخی یافت نشد"}}, 404
 
     rows_query = db.session.query(Answer).filter(
         Answer.user_id == user_id,
-        Answer.attempt_no == max_attempt
+        Answer.attempt_no == global_max_attempt
     )
     if exam_id:
         rows_query = rows_query.filter(Answer.exam_id == exam_id)
@@ -117,7 +150,7 @@ def get_latest_attempt_answers_for_user(user_id, exam_id=None):
     rows = rows_query.all()
 
     return {
-        "attempt_no": max_attempt,
+        "attempt_no": global_max_attempt,
         "count": len(rows),
         "answers": [r.to_dict() for r in rows]
     }, 200
@@ -130,12 +163,12 @@ def get_latest_answer_for_question(user_id, question_id):
     exam_id = exam.id
 
     global_max_attempt = (
-        db.session.query(func.max(Answer.attempt_no))
-        .filter(
-            Answer.exam_id == exam_id,
-            Answer.user_id == user_id
-        )
-        .scalar() or 0
+            db.session.query(func.max(Answer.attempt_no))
+            .filter(
+                Answer.exam_id == exam_id,
+                Answer.user_id == user_id
+            )
+            .scalar() or 0
     )
     if global_max_attempt is None:
         return {"error": {"en": "No Answer Found", "fa": "پاسخی یافت نشد"}}, 404
