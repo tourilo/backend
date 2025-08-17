@@ -1,3 +1,11 @@
+from sqlalchemy import func
+
+from app.extensions import db
+from app.models.answer import Answer
+from app.models.examination import Examination
+from app.models.examination_question import examination_question
+
+
 def get_next_attempt_no(exam_id, question_id, user_id):
     max_attempt = db.session.query(func.max(Answer.attempt_no)).filter_by(
         exam_id=exam_id, question_id=question_id, user_id=user_id
@@ -206,14 +214,6 @@ def get_latest_answer_for_question(user_id, question_id):
         "attempt_no": global_max_attempt,
         "answer": answer.to_dict()
     }, 200
-
-
-from sqlalchemy import func
-
-from app.extensions import db
-from app.models.answer import Answer
-from app.models.examination import Examination
-from app.models.examination_question import examination_question
 
 
 def finish_exam(exam_id, user_id):
