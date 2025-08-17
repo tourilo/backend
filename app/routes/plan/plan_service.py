@@ -13,12 +13,66 @@ from app.routes.answer.answer_service import get_latest_answers_for_user
 from app.routes.prompt import prompt_service
 
 
+def _validate_list_of_strings(value, field_name):
+    if value is None:
+        return None, None
+    if not isinstance(value, list) or any(not isinstance(x, str) for x in value):
+        return {
+            "error": {
+                "fa": f"{field_name} باید فهرستی از رشته‌ها باشد",
+                "en": f"{field_name} must be a list of strings"
+            }
+        }, 400
+    return None, value
+
+
+def _validate_gallery(value):
+    if value is None:
+        return None, None
+    if not isinstance(value, list):
+        return {
+            "error": {
+                "fa": "gallery_images باید فهرست باشد",
+                "en": "gallery_images must be a list"
+            }
+        }, 400
+    return None, value
+
+
+def _as_float(val, field_name):
+    if val is None:
+        return None, None
+    try:
+        return None, float(val)
+    except (TypeError, ValueError):
+        return {
+            "error": {
+                "fa": f"{field_name} باید عددی باشد",
+                "en": f"{field_name} must be a number"
+            }
+        }, 400
+
+
 def create_plan(data):
     try:
         required = ["title", "description", "start_date", "duration_days", "duration_nights"]
         for field in required:
             if not data.get(field):
                 return {"error": {"fa": f"{field} الزامی است", "en": f"{field} is required"}}, 400
+
+        # Validate arrays
+        err, required_items = _validate_list_of_strings(data.get("required_items"), "required_items")
+        if err: return err
+        err, facilities = _validate_list_of_strings(data.get("facilities"), "facilities")
+        if err: return err
+        err, gallery_images = _validate_gallery(data.get("gallery_images"))
+        if err: return err
+
+        # Validate coords
+        err, latitude = _as_float(data.get("latitude"), "latitude")
+        if err: return err
+        err, longitude = _as_float(data.get("longitude"), "longitude")
+        if err: return err
 
         plan = Plan(
             title=data["title"],
@@ -35,13 +89,17 @@ def create_plan(data):
             rating=data.get("rating"),
             rating_count=data.get("rating_count"),
             number_of_reviews=data.get("number_of_reviews", 0),
-            difficulty_level=data["difficulty_level"],
-            transport=data["transport"],
-            accommodation=data["accommodation"],
+            difficulty_level=data.get("difficulty_level"),
+            transport=data.get("transport"),
+            accommodation=data.get("accommodation"),
             main_image_url=data.get("main_image_url"),
-            gallery_images=data.get("gallery_images", []),
+            gallery_images=gallery_images if gallery_images is not None else data.get("gallery_images", []),
             days=data.get("days", []),
             user_id=data.get("user_id"),
+            required_items=required_items,
+            facilities=facilities,
+            latitude=latitude,
+            longitude=longitude,
         )
 
         db.session.add(plan)
@@ -57,13 +115,13 @@ def create_plan(data):
 def get_all_plans(page=1, page_size=10, filters=None):
     try:
         query = Plan.query
-        if filters:
-            if filters.get("title"):
-                query = query.filter(Plan.title.ilike(f"%{filters['title']}%"))
-            if filters.get("origin"):
-                query = query.filter(Plan.origin == filters["origin"])
-            if filters.get("destination"):
-                query = query.filter(Plan.destination == filters["destination"])
+        filters = filters or {}
+        if filters.get("title"):
+            query = query.filter(Plan.title.ilike(f"%{filters['title']}%"))
+        if filters.get("origin"):
+            query = query.filter(Plan.origin == filters["origin"])
+        if filters.get("destination"):
+            query = query.filter(Plan.destination == filters["destination"])
 
         pagination = query.order_by(Plan.start_date.desc()).paginate(
             page=page,
@@ -98,11 +156,48 @@ def update_plan(plan_id, data):
         return {"error": {"fa": "پیدا نشد", "en": "Not found"}}, 404
 
     try:
-        for key, val in data.items():
-            if hasattr(plan, key):
-                if key == "start_date":
-                    val = isoparse(val)
+        changed = False
+        for key in data.keys():
+            if not hasattr(plan, key):
+                continue
+
+            val = data[key]
+
+            if key == "title":
+                if not val or not str(val).strip():
+                    return {"error": {"fa": "عنوان نامعتبر است", "en": "Invalid title"}}, 400
+                plan.title = str(val).strip()
+                changed = True
+
+            elif key == "start_date":
+                plan.start_date = isoparse(val) if val else None
+                changed = True
+
+            elif key in ("required_items", "facilities"):
+                err, lst = _validate_list_of_strings(val, key)
+                if err: return err
+                setattr(plan, key, lst)
+                changed = True
+
+            elif key == "gallery_images":
+                err, gi = _validate_gallery(val)
+                if err: return err
+                plan.gallery_images = gi
+                changed = True
+
+            elif key in ("latitude", "longitude"):
+                err, num = _as_float(val, key)
+                if err: return err
+                setattr(plan, key, num)
+                changed = True
+
+            else:
                 setattr(plan, key, val)
+                changed = True
+
+        if not changed:
+            return {"message": {"fa": "تغییری اعمال نشد", "en": "No changes applied"}}, 200
+
         db.session.commit()
         return {"message": {"fa": "به‌روزرسانی شد", "en": "Updated"}}, 202
     except Exception as e:
@@ -126,35 +221,28 @@ def delete_plan(plan_id):
 def get_user_plans(user_id):
     user = User.query.get(user_id)
     if not user:
-        return {
-            "error": {
-                "fa": "کاربر یافت نشد.",
-                "en": "User not found."
-            }
-        }, 404
+        return {"error": {"fa": "کاربر یافت نشد.", "en": "User not found."}}, 404
 
-    plans = Plan.query.filter_by(user_id=user_id).all()
-    return {
-        "plans": [plan.to_dict() for plan in plans]
-    }, 200
+    plans = Plan.query.filter_by(user_id=user_id).order_by(Plan.start_date.desc()).all()
+    return {"plans": [plan.to_dict() for plan in plans]}, 200
 
 
 def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None):
     try:
         query = Plan.query
         filter_clauses = []
+        filters = filters or {}
 
-        if filters:
-            if filters.get("title"):
-                filter_clauses.append(Plan.title.ilike(f"%{filters['title']}%"))
-            if filters.get("origin"):
-                filter_clauses.append(Plan.origin == filters["origin"])
-            if filters.get("destination"):
-                filter_clauses.append(Plan.destination == filters["destination"])
-            if filters.get("start_date_from"):
-                filter_clauses.append(Plan.start_date >= filters["start_date_from"])
-            if filters.get("start_date_to"):
-                filter_clauses.append(Plan.start_date <= filters["start_date_to"])
+        if filters.get("title"):
+            filter_clauses.append(Plan.title.ilike(f"%{filters['title']}%"))
+        if filters.get("origin"):
+            filter_clauses.append(Plan.origin == filters["origin"])
+        if filters.get("destination"):
+            filter_clauses.append(Plan.destination == filters["destination"])
+        if filters.get("start_date_from"):
+            filter_clauses.append(Plan.start_date >= filters["start_date_from"])
+        if filters.get("start_date_to"):
+            filter_clauses.append(Plan.start_date <= filters["start_date_to"])
 
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
@@ -197,7 +285,6 @@ def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None
                 "detail": str(e)
             }
         }, 500
-
 
 def _slugify(text: str) -> str:
     text = (text or "").strip().lower()
@@ -257,13 +344,13 @@ def generate_plan(user_id):
 
     qa_json = json.dumps({"qa": qa_items}, ensure_ascii=False, indent=2)
 
-    # 3) Fetch latest prompt hint for this user (FIX: pass user_id)
+    # 3) Fetch latest prompt hint
     hint_obj, hint_code = prompt_service.get_latest_prompt()
     hint_text = ""
     if hint_code == 200 and isinstance(hint_obj, dict):
         hint_text = (hint_obj.get("text") or "").strip()
 
-    # 4) Build strict prompt to force JSON Plan output
+    # 4) Build strict prompt to force JSON Plan output (UPDATED MODEL + RULES)
     prompt = (
         "تو یک دستیار تولید برنامه سفر هستی. "
         "در زیر مجموعه‌ای از سؤال‌ها و پاسخ‌ها (JSON) را می‌بینی. "
@@ -285,8 +372,10 @@ def generate_plan(user_id):
         f"10) مقدار `user_id` باید دقیقاً برابر با این مقدار باشد و هرگز تغییر نکند: \"{user_id}\".\n"
         "11) مقدار `rating` را همیشه 0 قرار بده و `rating_count` و `number_of_reviews` را در صورت عدم منبع، 0 قرار بده.\n"
         "12) مقدار `difficulty` را بر اساس ماهیت سفر حدس بزن (یکی از «خیلی آسان/آسان/متوسط/سخت»). اگر شهری و سبک است، «آسان» بده. همچنین `difficulty_level` را به‌صورت توصیفی کوتاه مقداردهی کن.\n"
-        "13) `main_image_url` را یک URL واحد و `gallery_images` را دقیقا ۴ URL مرتبط با مقصد قرار بده.\n"
-        "14) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n\n\n"
+        "13) `main_image_url` را یک URL واحد و `gallery_images` را دقیقاً ۴ URL مرتبط با مقصد قرار بده.\n"
+        "14) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n"
+        "15) در صورت امکان، `required_items` (فهرست اقلام مورد نیاز) و `facilities` (فهرست امکانات) را به‌صورت آرایه‌ای از رشته‌های کوتاه فارسی مقداردهی کن؛ اگر نامشخص بود، null قرار بده.\n"
+        "16) اگر مختصات جغرافیایی معلوم است، `latitude` و `longitude` را به‌صورت عدد اعشاری (درجه اعشاری) بده؛ در غیراینصورت null.\n\n"
 
         "## مدل Plan (فیلدها و نوع داده):\n"
         "{\n"
@@ -310,7 +399,11 @@ def generate_plan(user_id):
         '  "main_image_url": string | null,\n'
         '  "gallery_images": array | null,\n'
         '  "days": array | null,\n'
-        f'  "user_id": string (must always be "{user_id}")\n'
+        '  "user_id": string (must always be "' + user_id + '"),\n'
+        '  "required_items": array | null,\n'
+        '  "facilities": array | null,\n'
+        '  "latitude": number | null,\n'
+        '  "longitude": number | null,\n'
         "}\n\n"
 
         "## خروجی: فقط JSON مطابق مدل Plan.\n\n"
@@ -318,7 +411,6 @@ def generate_plan(user_id):
         "## نکته/Hint (آخرین پرومپت ذخیره‌شده):\n"
         f"{hint_text}"
     )
-
 
     # ---- Call your local GPT API ----
     try:
@@ -332,17 +424,20 @@ def generate_plan(user_id):
     except Exception as e:
         return {"error": {"fa": "اتصال به GPT ناموفق بود", "en": "GPT connection failed", "detail": str(e)}}, 502
 
-
     plan_dict = gpt_resp.json()
 
-    # ---- Normalize & enforce rules ----
     try:
         plan_dict = _normalize_plan(plan_dict, user_id)
     except Exception as e:
         return {"error": {"fa": "اعتبارسنجی برنامه ناموفق بود", "en": "Plan validation failed", "detail": str(e)}}, 400
 
-    # ---- Persist Plan ----
+    # ---- Persist Plan (UPDATED: new fields) ----
     try:
+        lat = plan_dict.get("latitude")
+        lng = plan_dict.get("longitude")
+        lat = float(lat) if lat is not None else None
+        lng = float(lng) if lng is not None else None
+
         plan = Plan(
             title=plan_dict["title"],
             description=plan_dict["description"],
@@ -365,6 +460,10 @@ def generate_plan(user_id):
             gallery_images=plan_dict.get("gallery_images", []),
             days=plan_dict.get("days", []),
             user_id=plan_dict.get("user_id"),
+            required_items=plan_dict.get("required_items"),
+            facilities=plan_dict.get("facilities"),
+            latitude=lat,
+            longitude=lng,
         )
         db.session.add(plan)
         db.session.commit()

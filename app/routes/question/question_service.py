@@ -26,7 +26,8 @@ def create_question(data):
                 }
             }, 400
 
-        if type_str in [QuestionTypeEnum.single_choice.value, QuestionTypeEnum.multiple_choice.value]:
+        if type_str in [QuestionTypeEnum.single_choice.value, QuestionTypeEnum.multiple_choice.value,
+                        QuestionTypeEnum.range.value]:
             if not options or not isinstance(options, list):
                 return {
                     "error": {
@@ -194,7 +195,8 @@ def update_question(question_id, data):
             updated = True
 
         if "options" in data:
-            if question.question_type in [QuestionTypeEnum.single_choice.value, QuestionTypeEnum.multiple_choice.value]:
+            if question.question_type in [QuestionTypeEnum.single_choice.value, QuestionTypeEnum.multiple_choice.value,
+                                          QuestionTypeEnum.range.value]:
                 if isinstance(data["options"], list):
                     question.options = data["options"]
                     updated = True

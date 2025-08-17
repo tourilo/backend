@@ -25,6 +25,17 @@ class Tour(db.Model):
     main_image_url = db.Column(db.String(512), nullable=True)
     gallery_images = db.Column(db.JSON, nullable=True)
     enabled = db.Column(db.Boolean, nullable=False, default=True)
+    required_items = db.Column(db.JSON, nullable=True)
+    facilities = db.Column(db.JSON, nullable=True)
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
+    destination_id = db.Column(
+        db.String(36),
+        db.ForeignKey("destination.id"),
+        nullable=True
+    )
+
+    destination_ref = db.relationship("Destination", backref="tours", lazy="joined")
 
     def __repr__(self):
         return f"<Tour {self.title} | {self.duration_days}d/{self.duration_nights}n | ID: {self.id}>"
@@ -34,7 +45,7 @@ class Tour(db.Model):
             "id": self.id,
             "title": self.title,
             "description": self.description,
-            "start_date": self.start_date.isoformat(),
+            "start_date": self.start_date.isoformat() if self.start_date else None,
             "duration_days": self.duration_days,
             "duration_nights": self.duration_nights,
             "group_size": self.group_size,
@@ -53,4 +64,10 @@ class Tour(db.Model):
             "main_image_url": self.main_image_url,
             "gallery_images": self.gallery_images,
             "enabled": self.enabled,
+            # new fields
+            "required_items": self.required_items,
+            "facilities": self.facilities,
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "destination_id": self.destination_id,
         }

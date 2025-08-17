@@ -26,9 +26,14 @@ class Plan(db.Model):
     gallery_images = db.Column(db.JSON, nullable=True)
     days = db.Column(JSON, nullable=True)
     user_id = db.Column(db.String(36), nullable=True)
+    required_items = db.Column(db.JSON, nullable=True)
+    facilities = db.Column(db.JSON, nullable=True)
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
+
 
     def __repr__(self):
-        return f"<Plan {self.title} | Duration: {self.duration_days} days, {self.duration_nights} nights | ID: {self.id}>"
+        return f"<Tour {self.title} | {self.duration_days}d/{self.duration_nights}n | ID: {self.id}>"
 
     def to_dict(self):
         return {
@@ -53,5 +58,12 @@ class Plan(db.Model):
             "main_image_url": self.main_image_url,
             "gallery_images": self.gallery_images,
             "days": self.days,
-            "user_id": self.user_id
+            "user_id": self.user_id,
+            "required_items": self.required_items,
+            "facilities": self.facilities,
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "destination_id": self.destination_id,
+            # nested object (safe & optional)
+            "destination_ref": self.destination_ref.to_dict() if self.destination_ref else None,
         }
