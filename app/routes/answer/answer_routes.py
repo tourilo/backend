@@ -32,3 +32,12 @@ def get_my_latest_answers():
 def get_latest_answers_for_user(user_id):
     resp, code = answer_service.get_latest_answers_for_user(user_id)
     return jsonify(resp), code
+
+
+@answers_bp.route("/latest/question/<question_id>", methods=["GET"])
+@jwt_required()
+@roles_required("admin", "manager")
+def get_latest_answer_for_question(question_id):
+    user_id = get_jwt_identity()
+    resp, code = answer_service.get_latest_answer_for_question(user_id, question_id)
+    return jsonify(resp), code
