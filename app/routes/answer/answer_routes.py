@@ -41,3 +41,14 @@ def get_latest_answer_for_question(question_id):
     user_id = get_jwt_identity()
     resp, code = answer_service.get_latest_answer_for_question(user_id, question_id)
     return jsonify(resp), code
+
+
+@answers_bp.route("/finish-exam/<exam_id>", methods=["POST"])
+@jwt_required()
+@roles_required("admin", "manager", "user")
+def get_latest_answer_for_question(exam_id):
+    user_id = get_jwt_identity()
+    resp, code = answer_service.finish_exam(exam_id, user_id)
+    return jsonify(resp), code
+
+

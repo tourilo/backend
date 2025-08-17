@@ -1,11 +1,3 @@
-from sqlalchemy import func, and_
-
-from app.extensions import db
-from app.models.answer import Answer
-from app.models.examination import Examination
-from app.models.examination_question import examination_question
-
-
 def get_next_attempt_no(exam_id, question_id, user_id):
     max_attempt = db.session.query(func.max(Answer.attempt_no)).filter_by(
         exam_id=exam_id, question_id=question_id, user_id=user_id
@@ -15,7 +7,6 @@ def get_next_attempt_no(exam_id, question_id, user_id):
 
 def save_answer(user_id, data):
     try:
-
         exam_id = data.get("exam_id")
         question_id = data.get("question_id")
         answer_text = data.get("answer")
@@ -23,34 +14,55 @@ def save_answer(user_id, data):
 
         if not question_id:
             return {"error": {"en": "question_id is required", "fa": "question_id الزامی است"}}, 400
-
         if not exam_id:
             return {"error": {"en": "exam_id is required", "fa": "exam_id الزامی است"}}, 400
-
         if not question_title:
             return {"error": {"en": "question_title is required", "fa": "question_title الزامی است"}}, 400
-
         if not answer_text:
             return {"error": {"en": "answer_text is required", "fa": "answer_text الزامی است"}}, 400
 
-        attempt_no = get_next_attempt_no(exam_id, question_id, user_id)
+        # Check for existing draft (-1) for this exam/user/question
+        draft = (
+            db.session.query(Answer)
+            .filter(
+                Answer.exam_id == exam_id,
+                Answer.user_id == user_id,
+                Answer.question_id == question_id,
+                Answer.attempt_no == -1
+            )
+            .order_by(Answer.id.desc())  # in case multiple drafts slipped in
+            .first()
+        )
+
+        if draft:
+            # Update existing draft
+            draft.answer = answer_text
+            db.session.commit()
+
+            return {
+                "message": {"en": "Answer updated", "fa": "پاسخ به‌روزرسانی شد"},
+                "id": draft.id
+            }, 200
+
         ans = Answer(
             exam_id=exam_id,
             question_id=question_id,
             user_id=user_id,
             answer=answer_text,
-            attempt_no=attempt_no,
+            attempt_no=-1,
             question_title=question_title
         )
         db.session.add(ans)
         db.session.commit()
-        return {"message": {"en": "Answer saved", "fa": "پاسخ ذخیره شد"}, "id": ans.id, "attempt_no": attempt_no}, 201
+
+        return {
+            "message": {"en": "Answer saved", "fa": "پاسخ ذخیره شد"},
+            "id": ans.id
+        }, 201
+
     except Exception as e:
         db.session.rollback()
         return {"error": {"en": "Save failed", "fa": "ذخیره ناموفق بود", "detail": str(e)}}, 500
-
-
-from sqlalchemy import func, and_
 
 
 def get_latest_answers_for_user(user_id):
@@ -194,3 +206,65 @@ def get_latest_answer_for_question(user_id, question_id):
         "attempt_no": global_max_attempt,
         "answer": answer.to_dict()
     }, 200
+
+
+from sqlalchemy import func
+
+from app.extensions import db
+from app.models.answer import Answer
+from app.models.examination import Examination
+from app.models.examination_question import examination_question
+
+
+def finish_exam(exam_id, user_id):
+    try:
+        # 1) Validate exam
+        exam = Examination.query.get(exam_id)
+        if not exam:
+            return {"error": {"en": "Exam not found", "fa": "آزمون یافت نشد"}}, 404
+
+        # 2) Fetch all draft answers (attempt_no == -1) for this user & exam
+        drafts = (
+            db.session.query(Answer)
+            .filter(
+                Answer.exam_id == exam_id,
+                Answer.user_id == user_id,
+                Answer.attempt_no == -1
+            )
+            .all()
+        )
+        # 2) Compute next GLOBAL attempt number (ignore drafts)
+        #    We only consider attempts >= 0 to avoid -1 affecting the max
+        current_max = (
+            db.session.query(func.max(Answer.attempt_no))
+            .filter(
+                Answer.exam_id == exam_id,
+                Answer.user_id == user_id,
+                Answer.attempt_no >= 0
+            )
+            .scalar()
+        )
+        next_attempt_no = (current_max or 0) + 1
+
+        # 3) Promote all drafts to this next attempt number
+        for a in drafts:
+            a.attempt_no = next_attempt_no
+
+        db.session.commit()
+
+        return {
+            "message": {
+                "en": "Exam finished successfully",
+                "fa": "آزمون با موفقیت نهایی شد"
+            }
+        }, 200
+
+    except Exception as e:
+        db.session.rollback()
+        return {
+            "error": {
+                "en": "Finish exam failed",
+                "fa": "نهایی‌سازی آزمون ناموفق بود",
+                "detail": str(e)
+            }
+        }, 500
