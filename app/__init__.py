@@ -11,7 +11,7 @@ from app.routes.examination.examination_routes import examination_bp
 from .extensions import db, migrate, jwt
 from .models import user
 from .routes.answer.answer_routes import answers_bp
-from .routes.home_page.home_page_routes import home_page_bp
+from .routes.page.page_routes import home_page_bp
 from .routes.notification.notification_routes import notification_bp
 from .routes.prompt.prompt_routes import prompt_bp
 from .routes.ticket.ticket_routes import ticket_bp
