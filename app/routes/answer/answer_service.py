@@ -242,6 +242,21 @@ def finish_exam(exam_id, user_id):
             )
             .all()
         )
+
+        total_questions = db.session.query(
+            func.count(examination_question.c.question_id)
+        ).filter(
+            examination_question.c.examination_id == exam_id
+        ).scalar() or 0
+
+        if total_questions != len(drafts):
+            return {
+                "message": {
+                    "en": "Exam Not Complete",
+                    "fa": "به تمام سوالات پاسخ داده نشده است"
+                }
+            }, 400
+
         # 2) Compute next GLOBAL attempt number (ignore drafts)
         #    We only consider attempts >= 0 to avoid -1 affecting the max
         current_max = (
