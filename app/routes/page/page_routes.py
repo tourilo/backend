@@ -27,7 +27,6 @@ def get_sections():
         if key not in ["page", "page_size"]
     }
 
-
     response, code = page_service.get_all_sections(page, page_size, filters)
     return jsonify(response), code
 
