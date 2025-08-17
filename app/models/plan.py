@@ -63,7 +63,4 @@ class Plan(db.Model):
             "facilities": self.facilities,
             "latitude": self.latitude,
             "longitude": self.longitude,
-            "destination_id": self.destination_id,
-            # nested object (safe & optional)
-            "destination_ref": self.destination_ref.to_dict() if self.destination_ref else None,
         }
