@@ -337,8 +337,9 @@ def generate_plan(user_id):
     # 2) Extract only question_title + answer
     qa_items = []
     for a in answers or []:
-        q = (a.get("question_title") or "").strip()
-        ans = (a.get("answer") or "").strip()
+        a_dict = a.to_dict() if hasattr(a, "to_dict") else a
+        q = (a_dict.get("question_title") or "").strip()
+        ans = (a_dict.get("answer") or "").strip()
         if q or ans:
             qa_items.append({"question_title": q, "answer": ans})
 
