@@ -1,4 +1,6 @@
 # ---------- Builder: build wheels ----------
+# If Docker Hub is blocked, you can switch to:
+# FROM mirror.gcr.io/library/python:3.11-slim AS builder
 FROM python:3.11-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -15,6 +17,8 @@ RUN pip install --upgrade pip \
  && pip wheel --no-cache-dir --wheel-dir /wheels gunicorn
 
 # ---------- Runtime ----------
+# If Docker Hub is blocked, you can switch to:
+# FROM mirror.gcr.io/library/python:3.11-slim
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -31,9 +35,9 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends \
 RUN adduser --disabled-password --gecos '' appuser
 WORKDIR /app
 
-# install wheels
+# install wheels (NOTE: only .whl files)
 COPY --from=builder /wheels /wheels
-RUN pip install --no-cache-dir /wheels/*
+RUN pip install --no-cache-dir /wheels/*.whl
 
 # app code
 COPY . .
