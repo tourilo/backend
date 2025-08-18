@@ -172,7 +172,7 @@ def delete_image_from_ftp(public_url: str):
     """
     if not DELETE_ALLOWED_DOMAIN.match(public_url):
         raise MediaError("URL not allowed for deletion",
-                         "حذف فقط برای دامنه image.tourilo.co مجاز است", status=400)
+                         "حذف فقط برای دامنه media.tourilo.co مجاز است", status=400)
 
     # Convert URL to remote path
     # BASE_URL like 'https://media.tourilo.co'
