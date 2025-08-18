@@ -30,6 +30,7 @@ class Plan(db.Model):
     facilities = db.Column(db.JSON, nullable=True)
     latitude = db.Column(db.Float, nullable=True)
     longitude = db.Column(db.Float, nullable=True)
+    category = db.Column(db.String(255), nullable=True)
 
 
     def __repr__(self):
@@ -63,4 +64,5 @@ class Plan(db.Model):
             "facilities": self.facilities,
             "latitude": self.latitude,
             "longitude": self.longitude,
+            "category": self.category
         }

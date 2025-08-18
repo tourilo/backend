@@ -100,12 +100,12 @@ def create_tour(data):
             main_image_url=data.get("main_image_url"),
             gallery_images=gallery_images if gallery_images is not None else data.get("gallery_images", []),
             enabled=data.get("enabled", True),
-            # new fields
             required_items=required_items,
             facilities=facilities,
             latitude=latitude,
             longitude=longitude,
             destination_id=destination_id,
+            category=data["category"]
         )
         db.session.add(tour)
         db.session.commit()
@@ -133,9 +133,10 @@ def get_all_tours(page=1, page_size=10, filters=None):
                 filter_clauses.append(Tour.start_date >= filters["start_date_from"])
             if filters.get("start_date_to"):
                 filter_clauses.append(Tour.start_date <= filters["start_date_to"])
-            # NEW: filter by destination_id
             if filters.get("destination_id"):
                 filter_clauses.append(Tour.destination_id == filters["destination_id"])
+            if filters.get("category"):
+                filter_clauses.append(Tour.category == filters["category"])
 
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
@@ -259,9 +260,10 @@ def get_all_tours_base_on_users(page=1, page_size=10, user_id=None, filters=None
                 filter_clauses.append(Tour.start_date >= filters["start_date_from"])
             if filters.get("start_date_to"):
                 filter_clauses.append(Tour.start_date <= filters["start_date_to"])
-            # NEW: filter by destination_id
             if filters.get("destination_id"):
                 filter_clauses.append(Tour.destination_id == filters["destination_id"])
+            if filters.get("category"):
+                filter_clauses.append(Tour.category == filters["category"])
 
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))

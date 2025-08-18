@@ -4,6 +4,7 @@ import re
 import requests
 from dateutil.parser import isoparse
 from sqlalchemy import and_
+from unicodedata import category
 
 from app.extensions import db
 from app.models.plan import Plan
@@ -100,6 +101,7 @@ def create_plan(data):
             facilities=facilities,
             latitude=latitude,
             longitude=longitude,
+            category=data.get("category"),
         )
 
         db.session.add(plan)
@@ -122,6 +124,8 @@ def get_all_plans(page=1, page_size=10, filters=None):
             query = query.filter(Plan.origin == filters["origin"])
         if filters.get("destination"):
             query = query.filter(Plan.destination == filters["destination"])
+        if filters.get("category"):
+            query = query.filter(Plan.category == filters["category"])
 
         pagination = query.order_by(Plan.start_date.desc()).paginate(
             page=page,
@@ -243,6 +247,8 @@ def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None
             filter_clauses.append(Plan.start_date >= filters["start_date_from"])
         if filters.get("start_date_to"):
             filter_clauses.append(Plan.start_date <= filters["start_date_to"])
+        if filters.get("category"):
+            filter_clauses.append(Plan.category == filters["category"])
 
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
@@ -285,6 +291,7 @@ def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None
                 "detail": str(e)
             }
         }, 500
+
 
 def _slugify(text: str) -> str:
     text = (text or "").strip().lower()
@@ -330,21 +337,31 @@ def _normalize_plan(p: dict, user_id: str) -> dict:
 
 def generate_plan(user_id):
     # 1) Fetch latest answers
-    answers, code = get_latest_answers_for_user(user_id)
+    payload, code = get_latest_answers_for_user(user_id)
     if code != 200:
-        return answers, code
+        return payload, code
 
     # 2) Extract only question_title + answer
+    raw_items = []
+    if isinstance(payload, dict):
+        raw_items = payload.get("answers") or []
+    elif isinstance(payload, list):
+        raw_items = payload  # در صورتی که سرویس مستقیماً لیست برگرداند
+
     qa_items = []
-    for a in answers or []:
-        q = (getattr(a, "question_title", "") or "").strip()
-        ans = (getattr(a, "answer", "") or "").strip()
+    for a in raw_items:
+        if isinstance(a, dict):
+            q = (a.get("question_title") or "").strip()
+            ans = (a.get("answer") or "").strip()
+        else:
+            q = (getattr(a, "question_title", "") or "").strip()
+            ans = (getattr(a, "answer", "") or "").strip()
+
         if q or ans:
             qa_items.append({"question_title": q, "answer": ans})
 
     qa_json = json.dumps({"qa": qa_items}, ensure_ascii=False, indent=2)
 
-    # 3) Fetch latest prompt hint
     hint_obj, hint_code = prompt_service.get_latest_prompt()
     hint_text = ""
     if hint_code == 200 and isinstance(hint_obj, dict):
@@ -375,7 +392,8 @@ def generate_plan(user_id):
         "13) `main_image_url` را یک URL واحد و `gallery_images` را دقیقاً ۴ URL مرتبط با مقصد قرار بده.\n"
         "14) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n"
         "15) در صورت امکان، `required_items` (فهرست اقلام مورد نیاز) و `facilities` (فهرست امکانات) را به‌صورت آرایه‌ای از رشته‌های کوتاه فارسی مقداردهی کن؛ اگر نامشخص بود، null قرار بده.\n"
-        "16) اگر مختصات جغرافیایی معلوم است، `latitude` و `longitude` را به‌صورت عدد اعشاری (درجه اعشاری) بده؛ در غیراینصورت null.\n\n"
+        "16) اگر مختصات جغرافیایی معلوم است، `latitude` و `longitude` را به‌صورت عدد اعشاری (درجه اعشاری) بده؛ در غیراینصورت null.\n"
+        "17) مقدار `category` باید حتماً یکی از این موارد باشد: «ساحل»، «جنگل»، «کویر»، «شهری»، «خارجی»، «مذهبی»، «کوهستانی»، «تاریخی».\n\n"
 
         "## مدل Plan (فیلدها و نوع داده):\n"
         "{\n"
@@ -399,7 +417,8 @@ def generate_plan(user_id):
         '  "main_image_url": string | null,\n'
         '  "gallery_images": array | null,\n'
         '  "days": array | null,\n'
-        '  "user_id": string (must always be "' + user_id + '"),\n'
+        '  "category": string (required),\n'
+        f'  "user_id": string (must always be "{user_id}"),\n'
         '  "required_items": array | null,\n'
         '  "facilities": array | null,\n'
         '  "latitude": number | null,\n'
@@ -411,6 +430,7 @@ def generate_plan(user_id):
         "## نکته/Hint (آخرین پرومپت ذخیره‌شده):\n"
         f"{hint_text}"
     )
+
 
     # ---- Call your local GPT API ----
     try:
@@ -464,7 +484,9 @@ def generate_plan(user_id):
             facilities=plan_dict.get("facilities"),
             latitude=lat,
             longitude=lng,
+            category=plan_dict.get("category")
         )
+
         db.session.add(plan)
         db.session.commit()
         return {"message": {"fa": "برنامه ایجاد شد", "en": "Plan created"}, "id": plan.id}, 201

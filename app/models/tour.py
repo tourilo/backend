@@ -29,6 +29,7 @@ class Tour(db.Model):
     facilities = db.Column(db.JSON, nullable=True)
     latitude = db.Column(db.Float, nullable=True)
     longitude = db.Column(db.Float, nullable=True)
+    category = db.Column(db.String(255), nullable=True)
     destination_id = db.Column(
         db.String(36),
         db.ForeignKey("destination.id"),
@@ -64,10 +65,10 @@ class Tour(db.Model):
             "main_image_url": self.main_image_url,
             "gallery_images": self.gallery_images,
             "enabled": self.enabled,
-            # new fields
             "required_items": self.required_items,
             "facilities": self.facilities,
             "latitude": self.latitude,
             "longitude": self.longitude,
             "destination_id": self.destination_id,
+            "category": self.category
         }
