@@ -23,7 +23,6 @@ class Plan(db.Model):
     transport = db.Column(db.String(255), nullable=True)
     accommodation = db.Column(db.String(255), nullable=True)
     main_image_url = db.Column(db.String(512), nullable=True)
-    gallery_images = db.Column(db.JSON, nullable=True)
     days = db.Column(JSON, nullable=True)
     user_id = db.Column(db.String(36), nullable=True)
     required_items = db.Column(db.JSON, nullable=True)
@@ -57,7 +56,6 @@ class Plan(db.Model):
             "transport": self.transport,
             "accommodation": self.accommodation,
             "main_image_url": self.main_image_url,
-            "gallery_images": self.gallery_images,
             "days": self.days,
             "user_id": self.user_id,
             "required_items": self.required_items,

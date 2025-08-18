@@ -5,17 +5,21 @@ import uuid
 from ftplib import FTP, error_perm
 from datetime import datetime
 from werkzeug.utils import secure_filename
+import base64
+from io import BytesIO
+from werkzeug.datastructures import FileStorage
+from app.routes.gpt import prompt_handling
 
 # Optional: Pillow for basic media validation/dimensions (install Pillow)
 try:
     from PIL import Image
+
     PIL_AVAILABLE = True
 except Exception:
     PIL_AVAILABLE = False
 
-
 # -------- Config from ENV --------
-FTP_HOST = os.getenv("FTP_HOST")                # e.g. "ftp.yourhost.com"
+FTP_HOST = os.getenv("FTP_HOST")  # e.g. "ftp.yourhost.com"
 FTP_PORT = int(os.getenv("FTP_PORT", "21"))
 FTP_USER = os.getenv("FTP_USER")
 FTP_PASS = os.getenv("FTP_PASS")
@@ -203,3 +207,67 @@ def delete_image_from_ftp(public_url: str):
             ftp.quit()
         except Exception:
             pass
+
+
+def _data_url_to_filestorage(data_url: str, filename: str = "image.png") -> FileStorage:
+    """
+    Convert a data:image/png;base64,... URI to a Werkzeug FileStorage
+    so it works with your existing upload_image_to_ftp() pipeline.
+    """
+    # Example prefix: "data:image/png;base64,"
+    header, b64data = data_url.split(",", 1)
+    # Try to determine mimetype and extension from header
+    # e.g., data:image/png;base64
+    mime = "image/png"
+    if header.startswith("data:") and ";base64" in header:
+        mime = header[5:header.index(";base64")] or "image/png"
+
+    # Choose extension based on mimetype
+    ext = "png"
+    if mime.endswith("/jpeg") or mime.endswith("/jpg"):
+        ext = "jpg"
+    elif mime.endswith("/webp"):
+        ext = "webp"
+    elif mime.endswith("/png"):
+        ext = "png"
+
+    # Ensure filename has the correct extension
+    if not filename.lower().endswith(f".{ext}"):
+        filename = f"{filename.rsplit('.', 1)[0]}.{ext}" if "." in filename else f"{filename}.{ext}"
+
+    raw = base64.b64decode(b64data)
+    bio = BytesIO(raw)
+    bio.seek(0)
+
+    # Build a FileStorage object (Werkzeug)
+    fs = FileStorage(stream=bio, filename=filename, content_type=mime)
+    return fs
+
+
+def generate_and_upload_destination_images(destination: str, size: str = "1024x1024",
+                                           style: str = "cinematic, high detail, travel poster, vibrant colors"):
+    """
+    1) Generate a single image with OpenAI
+    2) Upload it to FTP
+    3) Return a dict with only 'main_url'
+    """
+    # Generate ONE base64 data URL
+    bundle = prompt_handling.generate_destination_images(destination, n=1, size=size, style=style)
+    data_url = bundle["main"]
+
+    # Create a friendly filename hint; actual final name is set by your FTP uploader
+    hint_name = f"{destination.lower().replace(',', '').replace(' ', '_')}_main.png"
+    fs = _data_url_to_filestorage(data_url, filename=hint_name)
+
+    # Upload and get public URL
+    payload = upload_image_to_ftp(fs)
+
+    # Clean up stream
+    try:
+        fs.stream.close()
+    except Exception:
+        pass
+
+    return {
+        "main_url": payload["url"]
+    }

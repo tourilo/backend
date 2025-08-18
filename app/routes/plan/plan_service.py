@@ -1,7 +1,6 @@
 import json
 import re
-
-import requests
+from app.routes.media import media_service
 from dateutil.parser import isoparse
 from sqlalchemy import and_
 from app.routes.gpt import prompt_handling
@@ -21,19 +20,6 @@ def _validate_list_of_strings(value, field_name):
             "error": {
                 "fa": f"{field_name} باید فهرستی از رشته‌ها باشد",
                 "en": f"{field_name} must be a list of strings"
-            }
-        }, 400
-    return None, value
-
-
-def _validate_gallery(value):
-    if value is None:
-        return None, None
-    if not isinstance(value, list):
-        return {
-            "error": {
-                "fa": "gallery_images باید فهرست باشد",
-                "en": "gallery_images must be a list"
             }
         }, 400
     return None, value
@@ -65,8 +51,6 @@ def create_plan(data):
         if err: return err
         err, facilities = _validate_list_of_strings(data.get("facilities"), "facilities")
         if err: return err
-        err, gallery_images = _validate_gallery(data.get("gallery_images"))
-        if err: return err
 
         # Validate coords
         err, latitude = _as_float(data.get("latitude"), "latitude")
@@ -93,7 +77,6 @@ def create_plan(data):
             transport=data.get("transport"),
             accommodation=data.get("accommodation"),
             main_image_url=data.get("main_image_url"),
-            gallery_images=gallery_images if gallery_images is not None else data.get("gallery_images", []),
             days=data.get("days", []),
             user_id=data.get("user_id"),
             required_items=required_items,
@@ -180,12 +163,6 @@ def update_plan(plan_id, data):
                 err, lst = _validate_list_of_strings(val, key)
                 if err: return err
                 setattr(plan, key, lst)
-                changed = True
-
-            elif key == "gallery_images":
-                err, gi = _validate_gallery(val)
-                if err: return err
-                plan.gallery_images = gi
                 changed = True
 
             elif key in ("latitude", "longitude"):
@@ -388,11 +365,10 @@ def generate_plan(user_id):
         f"10) مقدار `user_id` باید دقیقاً برابر با این مقدار باشد و هرگز تغییر نکند: \"{user_id}\".\n"
         "11) مقدار `rating` را همیشه 0 قرار بده و `rating_count` و `number_of_reviews` را در صورت عدم منبع، 0 قرار بده.\n"
         "12) مقدار `difficulty` را بر اساس ماهیت سفر حدس بزن (یکی از «خیلی آسان/آسان/متوسط/سخت»). اگر شهری و سبک است، «آسان» بده. همچنین `difficulty_level` را به‌صورت توصیفی کوتاه مقداردهی کن.\n"
-        "13) `main_image_url` را یک URL واحد و `gallery_images` را دقیقاً ۴ URL مرتبط با مقصد قرار بده.\n"
-        "14) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n"
-        "15) در صورت امکان، `required_items` (فهرست اقلام مورد نیاز) و `facilities` (فهرست امکانات) را به‌صورت آرایه‌ای از رشته‌های کوتاه فارسی مقداردهی کن؛ اگر نامشخص بود، null قرار بده.\n"
-        "16) اگر مختصات جغرافیایی معلوم است، `latitude` و `longitude` را به‌صورت عدد اعشاری (درجه اعشاری) بده؛ در غیراینصورت null.\n"
-        "17) مقدار `category` باید حتماً یکی از این موارد باشد: «ساحل»، «جنگل»، «کویر»، «شهری»، «خارجی»، «مذهبی»، «کوهستانی»، «تاریخی».\n\n"
+        "13) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n"
+        "14) در صورت امکان، `required_items` (فهرست اقلام مورد نیاز) و `facilities` (فهرست امکانات) را به‌صورت آرایه‌ای از رشته‌های کوتاه فارسی مقداردهی کن؛ اگر نامشخص بود، null قرار بده.\n"
+        "15) اگر مختصات جغرافیایی معلوم است، `latitude` و `longitude` را به‌صورت عدد اعشاری (درجه اعشاری) بده؛ در غیراینصورت null.\n"
+        "16) مقدار `category` باید حتماً یکی از این موارد باشد: «ساحل»، «جنگل»، «کویر»، «شهری»، «خارجی»، «مذهبی»، «کوهستانی»، «تاریخی».\n\n"
 
         "## مدل Plan (فیلدها و نوع داده):\n"
         "{\n"
@@ -414,7 +390,6 @@ def generate_plan(user_id):
         '  "transport": string | null,\n'
         '  "accommodation": string | null,\n'
         '  "main_image_url": string | null,\n'
-        '  "gallery_images": array | null,\n'
         '  "days": array | null,\n'
         '  "category": string (required),\n'
         f'  "user_id": string (must always be "{user_id}"),\n'
@@ -433,6 +408,13 @@ def generate_plan(user_id):
     plan_dict = prompt_handling.ask_gpt(
         prompt= prompt
     )
+
+    try:
+        _dest_for_image = plan_dict.get("destination") or plan_dict.get("title") or "Travel Destination"
+        img_urls = media_service.generate_and_upload_destination_images(_dest_for_image)
+        plan_dict["main_image_url"] = img_urls["main_url"]
+    except Exception as e:
+        plan_dict.setdefault("main_image_url", None)
 
     try:
         plan_dict = _normalize_plan(plan_dict, user_id)
@@ -465,7 +447,6 @@ def generate_plan(user_id):
             transport=plan_dict.get("transport"),
             accommodation=plan_dict.get("accommodation"),
             main_image_url=plan_dict.get("main_image_url"),
-            gallery_images=plan_dict.get("gallery_images", []),
             days=plan_dict.get("days", []),
             user_id=plan_dict.get("user_id"),
             required_items=plan_dict.get("required_items"),
