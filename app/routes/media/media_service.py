@@ -6,7 +6,7 @@ from ftplib import FTP, error_perm
 from datetime import datetime
 from werkzeug.utils import secure_filename
 
-# Optional: Pillow for basic image validation/dimensions (install Pillow)
+# Optional: Pillow for basic media validation/dimensions (install Pillow)
 try:
     from PIL import Image
     PIL_AVAILABLE = True
@@ -110,14 +110,14 @@ def _validate_file(file_storage):
             width, height = img2.size
             file_storage.stream.seek(0)
         except Exception:
-            raise MediaError("Invalid image", "تصویر نامعتبر است", status=415)
+            raise MediaError("Invalid media", "تصویر نامعتبر است", status=415)
 
     return ext, size, width, height
 
 
 def upload_image_to_ftp(file_storage):
     """
-    Uploads image, generates UUID filename, stores under /public/YYYY/MM/DD/
+    Uploads media, generates UUID filename, stores under /public/YYYY/MM/DD/
     Returns a JSON payload with the public URL and metadata.
     """
     ext, size, width, height = _validate_file(file_storage)
@@ -160,7 +160,7 @@ def upload_image_to_ftp(file_storage):
         "size_bytes": size,
         "width": width,
         "height": height,
-        "mime": f"image/{'jpeg' if ext == 'jpg' else ext}",
+        "mime": f"media/{'jpeg' if ext == 'jpg' else ext}",
         "message": {"en": "Uploaded", "fa": "بارگذاری شد"}
     }
     return payload
@@ -168,7 +168,7 @@ def upload_image_to_ftp(file_storage):
 
 def delete_image_from_ftp(public_url: str):
     """
-    Deletes image by its public URL (must belong to image.tourilo.co).
+    Deletes media by its public URL (must belong to media.tourilo.co).
     """
     if not DELETE_ALLOWED_DOMAIN.match(public_url):
         raise MediaError("URL not allowed for deletion",

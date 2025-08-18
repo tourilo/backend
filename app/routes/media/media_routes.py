@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required
 from app.auth.decorators import roles_required
-from app.routes.image import image_service
+from app.routes.media import media_service
 
 media_bp = Blueprint("media_bp", __name__, url_prefix="/media")
 
@@ -17,9 +17,9 @@ def upload_to_ftp():
         return jsonify({"error": {"en": "Empty filename", "fa": "نام فایل خالی است"}}), 400
 
     try:
-        payload = image_service.upload_image_to_ftp(file)
+        payload = media_service.upload_image_to_ftp(file)
         return jsonify(payload), 201
-    except image_service.MediaError as e:
+    except media_service.MediaError as e:
         return jsonify({"error": {"en": e.en, "fa": e.fa}}), e.status
     except Exception as e:
         return jsonify({"error": {"en": "Upload failed", "fa": "بارگذاری ناموفق بود"}}), 500
@@ -35,9 +35,9 @@ def remove_from_ftp():
         return jsonify({"error": {"en": "url is required", "fa": "آدرس فایل الزامی است"}}), 400
 
     try:
-        image_service.delete_image_from_ftp(url)
+        media_service.delete_image_from_ftp(url)
         return jsonify({"message": {"en": "Deleted", "fa": "حذف شد"}}), 200
-    except image_service.MediaError as e:
+    except media_service.MediaError as e:
         return jsonify({"error": {"en": e.en, "fa": e.fa}}), e.status
     except Exception as e:
         return jsonify({"error": {"en": "Delete failed", "fa": "حذف ناموفق بود"}}), 500
