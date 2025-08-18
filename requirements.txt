@@ -13,3 +13,4 @@ redis
 kavenegar
 python-dateutil
 Pillow
+openai

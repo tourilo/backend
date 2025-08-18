@@ -4,8 +4,7 @@ import re
 import requests
 from dateutil.parser import isoparse
 from sqlalchemy import and_
-from unicodedata import category
-
+from app.routes.gpt import prompt_handling
 from app.extensions import db
 from app.models.plan import Plan
 from app.models.user import User
@@ -431,20 +430,9 @@ def generate_plan(user_id):
         f"{hint_text}"
     )
 
-
-    # ---- Call your local GPT API ----
-    try:
-        gpt_resp = requests.post(
-            "http://localhost:8500/ask-gpt",
-            json={"prompt": prompt},
-            timeout=90
-        )
-        if gpt_resp.status_code != 200:
-            return {"error": {"fa": "خطا در GPT", "en": "GPT error", "detail": gpt_resp.text}}, 502
-    except Exception as e:
-        return {"error": {"fa": "اتصال به GPT ناموفق بود", "en": "GPT connection failed", "detail": str(e)}}, 502
-
-    plan_dict = gpt_resp.json()
+    plan_dict = prompt_handling.ask_gpt(
+        prompt= prompt
+    )
 
     try:
         plan_dict = _normalize_plan(plan_dict, user_id)
