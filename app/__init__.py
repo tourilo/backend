@@ -12,6 +12,7 @@ from .extensions import db, migrate, jwt
 from .models import user
 from .routes.answer.answer_routes import answers_bp
 from .routes.destination.destination_routes import destination_bp
+from .routes.image.image_routes import media_bp
 from .routes.page.page_routes import home_page_bp
 from .routes.notification.notification_routes import notification_bp
 from .routes.prompt.prompt_routes import prompt_bp
@@ -40,6 +41,7 @@ def create_app():
     app.register_blueprint(answers_bp)
     app.register_blueprint(prompt_bp)
     app.register_blueprint(destination_bp)
+    app.register_blueprint(media_bp)
 
     # Enable CORS
     CORS(app,

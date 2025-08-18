@@ -12,3 +12,4 @@ flask-cors~=6.0.0
 redis
 kavenegar
 python-dateutil
+Pillow
