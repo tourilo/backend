@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.env
+.env.*
+.git
+.gitignore
+.vscode
+.idea
+dist/
+build/
+.wheels/
+.mypy_cache/
+.pytest_cache/
+.cache/
