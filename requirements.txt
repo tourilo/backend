@@ -14,3 +14,4 @@ kavenegar
 python-dateutil
 Pillow
 openai
+gunicorn

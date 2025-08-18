@@ -45,7 +45,7 @@ def create_app():
 
     # Enable CORS
     CORS(app,
-         origins=["http://localhost:3000"],
+         origins=["*"],
          methods=["GET", "POST", "PUT", "DELETE"],
          allow_headers=["Authorization", "Content-Type"])
 
