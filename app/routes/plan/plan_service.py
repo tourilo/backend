@@ -198,13 +198,41 @@ def delete_plan(plan_id):
         return {"error": {"fa": "خطا", "en": "Delete failed", "detail": str(e)}}, 500
 
 
-def get_user_plans(user_id):
+def get_user_plans(user_id, page=1, page_size=10, filters=None):
     user = User.query.get(user_id)
     if not user:
         return {"error": {"fa": "کاربر یافت نشد.", "en": "User not found."}}, 404
 
-    plans = Plan.query.filter_by(user_id=user_id).order_by(Plan.start_date.desc()).all()
-    return {"plans": [plan.to_dict() for plan in plans]}, 200
+    try:
+        query = Plan.query.filter(Plan.user_id == user_id)
+        filters = filters or {}
+        if filters.get("title"):
+            query = query.filter(Plan.title.ilike(f"%{filters['title']}%"))
+        if filters.get("origin"):
+            query = query.filter(Plan.origin == filters["origin"])
+        if filters.get("destination"):
+            query = query.filter(Plan.destination == filters["destination"])
+        if filters.get("category"):
+            query = query.filter(Plan.category == filters["category"])
+
+        pagination = query.order_by(Plan.start_date.desc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+        return {
+            "content": [p.to_dict() for p in pagination.items],
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+    except Exception as e:
+        return {"error": {"fa": "خطا در دریافت", "en": "Fetch failed", "detail": str(e)}}, 500
 
 
 def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None):

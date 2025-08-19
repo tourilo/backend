@@ -81,7 +81,17 @@ def delete_plan(plan_id):
 @roles_required("admin", "manager", "user")
 def get_user_plans():
     user_id = get_jwt_identity()
-    response, code = plan_service.get_user_plans(user_id)
+
+    page = int(request.args.get("page", 1))
+    page_size = int(request.args.get("page_size", 10))
+
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
+
+    response, code = plan_service.get_user_plans(user_id, page, page_size, filters)
     return jsonify(response), code
 
 
