@@ -230,3 +230,28 @@ def update_destination(dest_id, data):
         return {
             "error": {"en": "Update failed", "fa": "به‌روزرسانی انجام نشد"}
         }, 500
+
+
+def get_best_destination(page=1, page_size=8):
+    try:
+        query = Destination.query
+
+        pagination = query.order_by(
+            Destination.title.asc(),
+            Destination.id.asc()
+        ).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        result = [d.to_dict() for d in pagination.items]
+
+        print(result)
+
+        return result, 200
+
+    except Exception:
+        return {
+            "error": {"en": "Fetch best destinations failed", "fa": "دریافت بهترین مقاصد ناموفق بود"}
+        }, 500

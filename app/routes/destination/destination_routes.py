@@ -55,3 +55,10 @@ def update_destination(dest_id):
 def delete_destination(dest_id):
     response, code = destination_service.delete_destination(dest_id)
     return jsonify(response), code
+
+
+@destination_bp.route("/best-destination", methods=["GET"])
+def get_best_destination():
+    response, code = destination_service.get_best_destination(0, 8)
+    return jsonify(response), code
+
