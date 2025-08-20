@@ -105,7 +105,9 @@ def create_tour(data):
             latitude=latitude,
             longitude=longitude,
             destination_id=destination_id,
-            category=data["category"]
+            category=data["category"],
+            price=data["price"],
+            tour_category=data["tour_category"]
         )
         db.session.add(tour)
         db.session.commit()
@@ -137,6 +139,12 @@ def get_all_tours(page=1, page_size=10, filters=None):
                 filter_clauses.append(Tour.destination_id == filters["destination_id"])
             if filters.get("category"):
                 filter_clauses.append(Tour.category == filters["category"])
+            if filters.get("tour_category"):
+                filter_clauses.append(Tour.tour_category == filters["tour_category"])
+            if filters.get("price_from"):
+                filter_clauses.append(Tour.price >= filters["price_from"])
+            if filters.get("price_to"):
+                filter_clauses.append(Tour.price <= filters["price_to"])
 
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
@@ -264,6 +272,12 @@ def get_all_tours_base_on_users(page=1, page_size=10, user_id=None, filters=None
                 filter_clauses.append(Tour.destination_id == filters["destination_id"])
             if filters.get("category"):
                 filter_clauses.append(Tour.category == filters["category"])
+            if filters.get("tour_category"):
+                filter_clauses.append(Tour.tour_category == filters["tour_category"])
+            if filters.get("price_from"):
+                filter_clauses.append(Tour.price >= filters["price_from"])
+            if filters.get("price_to"):
+                filter_clauses.append(Tour.price <= filters["price_to"])
 
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))

@@ -50,8 +50,6 @@ def get_all_tours():
 
 
 @tour_bp.route("/<tour_id>", methods=["GET"])
-@jwt_required()
-@roles_required("admin", "manager", "user")
 def get_tour(tour_id):
     response, code = tour_service.get_tour_by_id(tour_id)
     return jsonify(response), code

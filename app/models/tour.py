@@ -30,6 +30,8 @@ class Tour(db.Model):
     latitude = db.Column(db.Float, nullable=True)
     longitude = db.Column(db.Float, nullable=True)
     category = db.Column(db.String(255), nullable=True)
+    tour_category = db.Column(db.String(255), nullable=True)
+    price = db.Column(db.String(100), nullable=True)
     destination_id = db.Column(
         db.String(36),
         db.ForeignKey("destination.id"),
@@ -70,5 +72,7 @@ class Tour(db.Model):
             "latitude": self.latitude,
             "longitude": self.longitude,
             "destination_id": self.destination_id,
-            "category": self.category
+            "category": self.category,
+            "price": self.price,
+            "tour_category": self.tour_category
         }
