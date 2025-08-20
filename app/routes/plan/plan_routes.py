@@ -1,8 +1,9 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-
+from app.extensions import celery
 from app.auth.decorators import roles_required
 from app.routes.plan import plan_service
+from app.tasks import gpt_task
 
 plan_bp = Blueprint("plan_bp", __name__, url_prefix="/plans")
 
@@ -100,5 +101,20 @@ def get_user_plans():
 @roles_required("admin", "manager", "user")
 def generate_plans():
     user_id = get_jwt_identity()
-    response, code = plan_service.generate_plan(user_id)
-    return jsonify(response), code
+    task = gpt_task.generate_plan_task.delay(user_id)
+    return jsonify({"task_id": task.id, "status": "queued"}), 202
+
+
+@plan_bp.route("/tasks/<task_id>", methods=["GET"])
+@jwt_required()
+def task_status(task_id):
+    res = celery.AsyncResult(task_id)
+    if res.state == "PENDING":
+        return jsonify({"status": "pending"}), 200
+    if res.state == "STARTED":
+        return jsonify({"status": "running"}), 200
+    if res.state == "SUCCESS":
+        payload = res.get()
+        return jsonify({"status": "done", **payload}), 200
+    # FAILURE/REVOKED
+    return jsonify({"status": "failed", "error": str(res.info)}), 500

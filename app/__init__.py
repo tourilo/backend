@@ -8,7 +8,7 @@ from app.routes.tour.tour_routes import tour_bp
 from app.routes.plan.plan_routes import plan_bp
 from app.routes.contact_message.contact_message_routes import contact_bp
 from app.routes.examination.examination_routes import examination_bp
-from .extensions import db, migrate, jwt
+from .extensions import db, migrate, jwt, init_celery
 from .models import user
 from .routes.answer.answer_routes import answers_bp
 from .routes.destination.destination_routes import destination_bp
@@ -27,6 +27,9 @@ def create_app():
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
+
+    # Bind Celery to this app
+    init_celery(app)
 
     # Register blueprints
     app.register_blueprint(user_bp)
