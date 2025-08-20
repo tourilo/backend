@@ -1,6 +1,7 @@
 from sqlalchemy import and_
 from app.extensions import db
 from app.models.destination import Destination
+from app.models.tour import Tour
 
 
 def _validate_list_of_strings(value, field_name):
@@ -132,7 +133,24 @@ def get_destination_by_id(dest_id):
         return {
             "error": {"en": "Destination not found", "fa": "مقصد یافت نشد"}
         }, 404
-    return dest.to_dict(), 200
+    # 2) Get plans related to this destination
+    page = 1
+    page_size = 10
+
+    query = Tour.query.filter_by(destination_id=dest.id)
+
+    pagination = query.order_by(Tour.start_date.desc()).paginate(
+        page=page,
+        per_page=page_size,
+        error_out=False
+    )
+
+    plans = [p.to_dict() for p in pagination.items]
+
+    # 3) Combine destination and plans
+    response = dest.to_dict()
+    response["tours"] = plans
+    return response, 200
 
 
 def delete_destination(dest_id):
