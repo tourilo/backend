@@ -33,8 +33,6 @@ def get_all_destinations():
 
 
 @destination_bp.route("/<dest_id>", methods=["GET"])
-@jwt_required()
-@roles_required("admin", "manager", "user")
 def get_destination(dest_id):
     response, code = destination_service.get_destination_by_id(dest_id)
     return jsonify(response), code
