@@ -179,7 +179,15 @@ def update_favorites():
 @roles_required("admin", "manager", "user")
 def get_favorite_plans():
     user_id = get_jwt_identity()
-    response, code = user_service.get_favorite_plans(user_id)
+    page = int(request.args.get("page", 1))
+    page_size = int(request.args.get("page_size", 10))
+
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
+    response, code = user_service.get_favorite_plans(user_id, page, page_size, filters)
     return jsonify(response), code
 
 
@@ -188,7 +196,16 @@ def get_favorite_plans():
 @roles_required("admin", "manager", "user")
 def get_favorite_tours():
     user_id = get_jwt_identity()
-    response, code = user_service.get_favorite_tours(user_id)
+    page = int(request.args.get("page", 1))
+    page_size = int(request.args.get("page_size", 10))
+
+    filters = {
+        key: value
+        for key, value in request.args.items()
+        if key not in ["page", "page_size"]
+    }
+
+    response, code = user_service.get_favorite_tours(user_id, page, page_size, filters)
     return jsonify(response), code
 
 

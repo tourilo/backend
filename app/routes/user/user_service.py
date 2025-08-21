@@ -9,7 +9,7 @@ from sqlalchemy import and_
 from app.extensions import db
 from app.models.plan import Plan
 from app.models.tour import Tour
-from app.models.user import User
+from app.models.user import User, user_favorite_plans, user_favorite_tours
 from app.redis_conf import redis_config
 
 
@@ -422,30 +422,155 @@ def update_favorites(user_id, data):
         }, 200
 
 
-def get_favorite_plans(user_id):
-    user = User.query.get(user_id)
-    if not user:
+def get_favorite_plans(user_id, page=1, page_size=10, filters=None):
+    try:
+        user = User.query.get(user_id)
+        if not user:
+            return {
+                "error": {
+                    "fa": "کاربر یافت نشد.",
+                    "en": "User not found."
+                }
+            }, 404
+
+        filters = filters or {}
+
+        # Convert relationship to queryable object
+        query = (
+            Plan.query
+            .join(user_favorite_plans, user_favorite_plans.c.plan_id == Plan.id)
+            .filter(user_favorite_plans.c.user_id == user_id)
+        )
+
+        filter_clauses = []
+
+        if filters.get("title"):
+            filter_clauses.append(Plan.title.ilike(f"%{filters['title']}%"))
+        if filters.get("origin"):
+            filter_clauses.append(Plan.origin == filters["origin"])
+        if filters.get("destination"):
+            filter_clauses.append(Plan.destination == filters["destination"])
+        if filters.get("start_date_from"):
+            filter_clauses.append(Plan.start_date >= filters["start_date_from"])
+        if filters.get("start_date_to"):
+            filter_clauses.append(Plan.start_date <= filters["start_date_to"])
+        if filters.get("category"):
+            filter_clauses.append(Plan.category == filters["category"])
+
+        if filter_clauses:
+            query = query.filter(and_(*filter_clauses))
+
+        # Apply pagination
+        pagination = query.order_by(Plan.start_date.desc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        result = [p.to_dict() for p in pagination.items]
+
+        # Mark all as liked (since they are favorite_plans)
+        for item in result:
+            item["is_liked"] = True
+
+        return {
+            "content": result,
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+
+    except Exception as e:
         return {
             "error": {
-                "fa": "کاربر یافت نشد.",
-                "en": "User not found."
+                "fa": "دریافت برنامه‌های مورد علاقه با خطا مواجه شد.",
+                "en": "Fetch favorite plans failed.",
+                "detail": str(e)
             }
-        }, 404
-
-    return {"content": [plan.to_dict() for plan in user.favorite_plans]}, 200
+        }, 500
 
 
-def get_favorite_tours(user_id):
-    user = User.query.get(user_id)
-    if not user:
+def get_favorite_tours(user_id, page=1, page_size=10, filters=None):
+    try:
+        user = User.query.get(user_id)
+        if not user:
+            return {
+                "error": {
+                    "fa": "کاربر یافت نشد.",
+                    "en": "User not found."
+                }
+            }, 404
+
+        filters = filters or {}
+
+        # Only the tours favorited by this user
+        query = (
+            Tour.query
+            .join(user_favorite_tours, user_favorite_tours.c.tour_id == Tour.id)
+            .filter(user_favorite_tours.c.user_id == user_id)
+        )
+
+        filter_clauses = []
+
+        if filters.get("title"):
+            filter_clauses.append(Tour.title.ilike(f"%{filters['title']}%"))
+        if filters.get("origin"):
+            filter_clauses.append(Tour.origin == filters["origin"])
+        if filters.get("destination"):
+            filter_clauses.append(Tour.destination == filters["destination"])
+        if filters.get("start_date_from"):
+            filter_clauses.append(Tour.start_date >= filters["start_date_from"])
+        if filters.get("start_date_to"):
+            filter_clauses.append(Tour.start_date <= filters["start_date_to"])
+        if filters.get("destination_id"):
+            filter_clauses.append(Tour.destination_id == filters["destination_id"])
+        if filters.get("category"):
+            filter_clauses.append(Tour.category == filters["category"])
+        if filters.get("tour_category"):
+            filter_clauses.append(Tour.tour_category == filters["tour_category"])
+        if filters.get("price_from") is not None:
+            filter_clauses.append(Tour.price >= filters["price_from"])
+        if filters.get("price_to") is not None:
+            filter_clauses.append(Tour.price <= filters["price_to"])
+
+        if filter_clauses:
+            query = query.filter(and_(*filter_clauses))
+
+        pagination = query.order_by(Tour.start_date.desc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        result = [t.to_dict() for t in pagination.items]
+        for item in result:
+            item["is_liked"] = True  # all are favorites by construction
+
+        return {
+            "content": result,
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+
+    except Exception as e:
         return {
             "error": {
-                "fa": "کاربر یافت نشد.",
-                "en": "User not found."
+                "fa": "دریافت تورهای مورد علاقه با خطا مواجه شد.",
+                "en": "Fetch favorite tours failed.",
+                "detail": str(e)
             }
-        }, 404
-
-    return {"content": [tour.to_dict() for tour in user.favorite_tours]}, 200
+        }, 500
 
 
 def update_password(user_id, data):
