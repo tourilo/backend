@@ -80,8 +80,13 @@ echo "[entrypoint] Dependencies reachable. Proceeding..."
 if [ "${ROLE}" = "web" ]; then
   if command -v flask >/dev/null 2>&1; then
     if [ -d "migrations" ]; then
-      echo "[entrypoint] Running migrations (flask db upgrade)..."
+      echo "[entrypoint] Autogenerating migrations (flask db migrate) & upgrading..."
       for i in 1 2 3; do
+        # Try to detect & create a new revision (no-op if nothing changed)
+        if flask db migrate -m "auto $(date +'%Y-%m-%d %H:%M:%S')" >/dev/null 2>&1; then
+          :
+        fi
+        # Apply everything
         if flask db upgrade; then
           echo "[entrypoint] Migrations applied."
           break
