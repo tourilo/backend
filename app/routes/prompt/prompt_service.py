@@ -21,6 +21,8 @@ def get_all_prompts(page=1, page_size=10, filters=None):
     try:
         query = Prompt.query
         if filters:
+            if filters.get("text"):
+                query = query.filter(Prompt.text.ilike(f"%{filters['text']}%"))
             if filters.get("created_from"):
                 query = query.filter(Prompt.created_at >= filters["created_from"])
             if filters.get("created_to"):
