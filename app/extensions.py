@@ -26,6 +26,7 @@ def init_celery(app):
         result_serializer="json",
         imports=("app.tasks.gpt_task",),
         broker_connection_retry_on_startup=True,
+        task_track_started=True
     )
 
     class AppContextTask(celery.Task):
