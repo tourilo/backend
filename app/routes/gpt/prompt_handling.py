@@ -42,15 +42,3 @@ def generate_destination_images(destination, n=5, size="1024x1024", style="cinem
         "main": images[0],
         "others": images[1:5]  # first is main, next four are alternates
     }
-
-
-# Example usage:
-if __name__ == "__main__":
-    # 1) Text prompt
-    text = ask_gpt("Give me 3 must-see attractions in Bangkok.")
-    print("GPT Response:", text)
-
-    # 2) Destination images
-    images = generate_destination_images("Bangkok, Thailand")
-    print("Main image (base64):", images["main"][:100], "...")  # truncated
-    print("Other images count:", len(images["others"]))
