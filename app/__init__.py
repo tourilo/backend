@@ -48,7 +48,7 @@ def create_app():
 
     # Enable CORS
     CORS(app,
-         origins=["*"],
+         origins=["https://tourilo.co", "www.tourilo.co", "https://www.tourilo.co"],
          methods=["GET", "POST", "PUT", "DELETE"],
          allow_headers=["Authorization", "Content-Type"])
 
