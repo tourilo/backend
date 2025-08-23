@@ -204,8 +204,12 @@ def get_user_plans(user_id, page=1, page_size=10, filters=None):
         return {"error": {"fa": "کاربر یافت نشد.", "en": "User not found."}}, 404
 
     try:
-        query = Plan.query.filter(Plan.user_id == user_id)
         filters = filters or {}
+
+        # Base query: user's own plans
+        query = Plan.query.filter(Plan.user_id == user_id)
+
+        # Optional filters
         if filters.get("title"):
             query = query.filter(Plan.title.ilike(f"%{filters['title']}%"))
         if filters.get("origin"):
@@ -214,14 +218,36 @@ def get_user_plans(user_id, page=1, page_size=10, filters=None):
             query = query.filter(Plan.destination == filters["destination"])
         if filters.get("category"):
             query = query.filter(Plan.category == filters["category"])
+        if filters.get("start_date_from"):
+            query = query.filter(Plan.start_date >= filters["start_date_from"])
+        if filters.get("start_date_to"):
+            query = query.filter(Plan.start_date <= filters["start_date_to"])
 
+        # Paginate
         pagination = query.order_by(Plan.start_date.desc()).paginate(
             page=page,
             per_page=page_size,
             error_out=False
         )
+
+        plans = pagination.items
+
+        # Fetch all favorite plan_ids for this user (one query)
+        fav_plan_ids = {
+            pid for (pid,) in db.session.query(user_favorite_plans.c.plan_id)
+            .filter(user_favorite_plans.c.user_id == user_id)
+            .all()
+        }
+
+        # Serialize + mark is_liked
+        content = []
+        for p in plans:
+            d = p.to_dict()
+            d["is_liked"] = p.id in fav_plan_ids
+            content.append(d)
+
         return {
-            "content": [p.to_dict() for p in pagination.items],
+            "content": content,
             "pageable": {
                 "page": pagination.page,
                 "page_size": pagination.per_page,
@@ -231,8 +257,15 @@ def get_user_plans(user_id, page=1, page_size=10, filters=None):
                 "has_prev": pagination.has_prev
             }
         }, 200
+
     except Exception as e:
-        return {"error": {"fa": "خطا در دریافت", "en": "Fetch failed", "detail": str(e)}}, 500
+        return {
+            "error": {
+                "fa": "خطا در دریافت",
+                "en": "Fetch failed",
+                "detail": str(e)
+            }
+        }, 500
 
 
 def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None):
@@ -434,7 +467,7 @@ def generate_plan(user_id):
     )
 
     plan_dict = prompt_handling.ask_gpt(
-        prompt= prompt
+        prompt=prompt
     )
 
     try:
