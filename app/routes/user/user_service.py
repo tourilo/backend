@@ -11,6 +11,7 @@ from app.models.plan import Plan
 from app.models.tour import Tour
 from app.models.user import User, user_favorite_plans, user_favorite_tours
 from app.redis_conf import redis_config
+from app.routes.notification import notification_service
 
 
 def _parse_iso_date(value):
@@ -173,6 +174,16 @@ def register(user_id, password):
 
     user.set_password(password)
     db.session.commit()
+
+    notification_service.create_notification({
+        "title": "خوش آمدید به توریلو",
+        "message": "به توریلو خوش آمدید! خوشحالیم که به جمع ما پیوستید. لطفاً برای شروع، اطلاعات کاربری خود را تکمیل نمایید.",
+        "sender_id": 1,
+        "receiver_id": user.id,
+        "priority": "normal",
+        "type": "general",
+        "link": "https://tourilo.co/dashboard/manager/profile"
+    })
     return {
         "message": {
             "en": "User registered",
