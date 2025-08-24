@@ -182,7 +182,7 @@ def register(user_id, password):
         "receiver_id": user.id,
         "priority": "normal",
         "type": "general",
-        "link": f"https://tourilo.co/dashboard/${user.role}/profile"
+        "link": f"https://tourilo.co/dashboard/{user.role}/profile"
     })
     return {
         "message": {
