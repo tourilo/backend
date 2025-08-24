@@ -114,7 +114,7 @@ def get_all_plans(page=1, page_size=10, filters=None):
         if filters.get("price_to"):
             query = query.filter((Plan.suggested_price <= filters["price_to"]))
 
-        pagination = query.order_by(Plan.start_date.desc()).paginate(
+        pagination = query.order_by(Plan.created_at.desc()).paginate(
             page=page,
             per_page=page_size,
             error_out=False
@@ -228,12 +228,12 @@ def get_user_plans(user_id, page=1, page_size=10, filters=None):
         if filters.get("start_date_to"):
             query = query.filter(Plan.start_date <= filters["start_date_to"])
         if filters.get("price_from"):
-            filter_clauses.append(Plan.suggested_price >= filters["price_from"])
+            query = query.filter(Plan.suggested_price >= filters["price_from"])
         if filters.get("price_to"):
-            filter_clauses.append(Plan.suggested_price <= filters["price_to"])
+            query = query.filter(Plan.suggested_price <= filters["price_to"])
 
         # Paginate
-        pagination = query.order_by(Plan.start_date.desc()).paginate(
+        pagination = query.order_by(Plan.created_at.desc()).paginate(
             page=page,
             per_page=page_size,
             error_out=False
@@ -303,7 +303,7 @@ def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
 
-        pagination = query.order_by(Plan.start_date.desc()).paginate(
+        pagination = query.order_by(Plan.created_at.desc()).paginate(
             page=page,
             per_page=page_size,
             error_out=False
@@ -472,7 +472,7 @@ def generate_plan(user_id):
         '  "facilities": array | null,\n'
         '  "latitude": number | null,\n'
         '  "longitude": number | null,\n'
-        '  "suggested_price": integer\n'
+        '  "suggested_price": integer (required)\n'
         "}\n\n"
 
         "## خروجی: فقط JSON مطابق مدل Plan.\n\n"

@@ -149,7 +149,7 @@ def get_all_tours(page=1, page_size=10, filters=None):
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
 
-        pagination = query.order_by(Tour.start_date.desc()).paginate(
+        pagination = query.order_by(Tour.created_at.desc()).paginate(
             page=page, per_page=page_size, error_out=False
         )
 
@@ -282,7 +282,7 @@ def get_all_tours_base_on_users(page=1, page_size=10, user_id=None, filters=None
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
 
-        pagination = query.order_by(Tour.start_date.desc()).paginate(
+        pagination = query.order_by(Tour.created_at.desc()).paginate(
             page=page, per_page=page_size, error_out=False
         )
 

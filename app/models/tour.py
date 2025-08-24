@@ -39,6 +39,9 @@ class Tour(db.Model):
         nullable=True
     )
 
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
+
     destination_ref = db.relationship("Destination", backref="tours", lazy="joined")
 
     def __repr__(self):

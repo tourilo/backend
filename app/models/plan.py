@@ -32,6 +32,9 @@ class Plan(db.Model):
     category = db.Column(db.String(255), nullable=True)
     suggested_price = db.Column(db.String(255), nullable=True)
 
+    created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
+
     def __repr__(self):
         return f"<Tour {self.title} | {self.duration_days}d/{self.duration_nights}n | ID: {self.id}>"
 
