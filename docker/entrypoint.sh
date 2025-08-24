@@ -16,7 +16,6 @@ if not url:
     print("[wait-db] DATABASE_URL not set. Skipping wait.", flush=True)
     sys.exit(0)
 
-# Normalize SQLAlchemy form for direct TCP check
 if url.startswith("postgresql+psycopg2://"):
     url = url.replace("postgresql+psycopg2://", "postgresql://", 1)
 
@@ -76,22 +75,17 @@ PY
 
 echo "[entrypoint] Dependencies reachable. Proceeding..."
 
-# ---------- DB migrations (web only) ----------
+# ---------- Apply existing DB migrations only (web) ----------
 if [ "${ROLE}" = "web" ]; then
   if command -v flask >/dev/null 2>&1; then
     if [ -d "migrations" ]; then
-      echo "[entrypoint] Autogenerating migrations (flask db migrate) & upgrading..."
+      echo "[entrypoint] Applying existing migrations (flask db upgrade)..."
       for i in 1 2 3; do
-        # Try to detect & create a new revision (no-op if nothing changed)
-        if flask db migrate -m "auto $(date +'%Y-%m-%d %H:%M:%S')" >/dev/null 2>&1; then
-          :
-        fi
-        # Apply everything
         if flask db upgrade; then
           echo "[entrypoint] Migrations applied."
           break
         fi
-        echo "[entrypoint] Migration attempt $i failed; retrying in 3s..."
+        echo "[entrypoint] Upgrade attempt $i failed; retrying in 3s..."
         sleep 3
       done
     else
@@ -104,7 +98,6 @@ fi
 
 # ---------- Compute sensible concurrency ----------
 calc_workers() {
-  # prefer getconf; fallback to nproc; default 2
   if command -v getconf >/dev/null 2>&1; then
     CORES=$(getconf _NPROCESSORS_ONLN)
   elif command -v nproc >/dev/null 2>&1; then
@@ -112,21 +105,15 @@ calc_workers() {
   else
     CORES=2
   fi
-  # Rule of thumb: 2*CPU + 1
   echo $(( 2 * CORES + 1 ))
 }
 
-if [ -z "${GUNICORN_WORKERS}" ]; then
-  GUNICORN_WORKERS="$(calc_workers)"
-fi
+: "${GUNICORN_BIND:=0.0.0.0:8000}"
+: "${GUNICORN_WORKERS:=$(calc_workers)}"
+: "${GUNICORN_THREADS:=8}"
+: "${GUNICORN_TIMEOUT:=120}"
 
-if [ -z "${GUNICORN_THREADS}" ]; then
-  # IO-bound web: threads help; keep modest
-  GUNICORN_THREADS="8"
-fi
-
-if [ -z "${CELERY_CONCURRENCY}" ]; then
-  # start with CPU cores for prefork
+if [ -z "${CELERY_CONCURRENCY:-}" ]; then
   if command -v getconf >/dev/null 2>&1; then
     CELERY_CONCURRENCY="$(getconf _NPROCESSORS_ONLN)"
   elif command -v nproc >/dev/null 2>&1; then
@@ -135,6 +122,8 @@ if [ -z "${CELERY_CONCURRENCY}" ]; then
     CELERY_CONCURRENCY="8"
   fi
 fi
+: "${CELERY_PREFETCH:=2}"
+: "${CELERY_LOGLEVEL:=INFO}"
 
 # ---------- Start role ----------
 case "${ROLE}" in
@@ -153,9 +142,9 @@ case "${ROLE}" in
   worker)
     echo "[entrypoint] Starting Celery worker (concurrency=${CELERY_CONCURRENCY}, prefetch=${CELERY_PREFETCH})..."
     exec celery -A run.celery worker \
-      -l "${CELERY_LOGLEVEL:-INFO}" \
-      --concurrency="${CELERY_CONCURRENCY:-8}" \
-      --prefetch-multiplier="${CELERY_PREFETCH:-2}" \
+      -l "${CELERY_LOGLEVEL}" \
+      --concurrency="${CELERY_CONCURRENCY}" \
+      --prefetch-multiplier="${CELERY_PREFETCH}" \
       --max-tasks-per-child=200 \
       -O fair
     ;;
