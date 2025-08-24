@@ -32,6 +32,7 @@ class Tour(db.Model):
     category = db.Column(db.String(255), nullable=True)
     tour_category = db.Column(db.String(255), nullable=True)
     price = db.Column(db.String(100), nullable=True)
+    count_of_comments = db.Column(db.Integer, nullable=True, default=0)
     destination_id = db.Column(
         db.String(36),
         db.ForeignKey("destination.id"),

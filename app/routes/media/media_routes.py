@@ -5,9 +5,10 @@ from app.routes.media import media_service
 
 media_bp = Blueprint("media_bp", __name__, url_prefix="/media")
 
+
 @media_bp.route("/ftp/upload", methods=["POST"])
 @jwt_required()
-@roles_required("admin", "manager")
+@roles_required("admin", "manager", "user")
 def upload_to_ftp():
     if "file" not in request.files:
         return jsonify({"error": {"en": "No file part", "fa": "فایلی ارسال نشده است"}}), 400
@@ -27,7 +28,7 @@ def upload_to_ftp():
 
 @media_bp.route("/ftp/remove", methods=["DELETE"])
 @jwt_required()
-@roles_required("admin", "manager")
+@roles_required("admin", "manager", "user")
 def remove_from_ftp():
     data = request.get_json(silent=True) or {}
     url = (data.get("url") or "").strip()

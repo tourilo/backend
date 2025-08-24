@@ -84,6 +84,7 @@ def create_plan(data):
             latitude=latitude,
             longitude=longitude,
             category=data.get("category"),
+            suggested_price=data.get("suggested_price"),
         )
 
         db.session.add(plan)
@@ -108,6 +109,10 @@ def get_all_plans(page=1, page_size=10, filters=None):
             query = query.filter(Plan.destination == filters["destination"])
         if filters.get("category"):
             query = query.filter(Plan.category == filters["category"])
+        if filters.get("price_from"):
+            query = query.filter((Plan.suggested_price >= filters["price_from"]))
+        if filters.get("price_to"):
+            query = query.filter((Plan.suggested_price <= filters["price_to"]))
 
         pagination = query.order_by(Plan.start_date.desc()).paginate(
             page=page,
@@ -222,6 +227,10 @@ def get_user_plans(user_id, page=1, page_size=10, filters=None):
             query = query.filter(Plan.start_date >= filters["start_date_from"])
         if filters.get("start_date_to"):
             query = query.filter(Plan.start_date <= filters["start_date_to"])
+        if filters.get("price_from"):
+            filter_clauses.append(Plan.suggested_price >= filters["price_from"])
+        if filters.get("price_to"):
+            filter_clauses.append(Plan.suggested_price <= filters["price_to"])
 
         # Paginate
         pagination = query.order_by(Plan.start_date.desc()).paginate(
@@ -286,6 +295,10 @@ def get_all_plans_base_on_users(page=1, page_size=10, user_id=None, filters=None
             filter_clauses.append(Plan.start_date <= filters["start_date_to"])
         if filters.get("category"):
             filter_clauses.append(Plan.category == filters["category"])
+        if filters.get("price_from"):
+            filter_clauses.append(Plan.suggested_price >= filters["price_from"])
+        if filters.get("price_to"):
+            filter_clauses.append(Plan.suggested_price <= filters["price_to"])
 
         if filter_clauses:
             query = query.filter(and_(*filter_clauses))
@@ -429,7 +442,8 @@ def generate_plan(user_id):
         "13) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n"
         "14) در صورت امکان، `required_items` (فهرست اقلام مورد نیاز) و `facilities` (فهرست امکانات) را به‌صورت آرایه‌ای از رشته‌های کوتاه فارسی مقداردهی کن؛ اگر نامشخص بود، null قرار بده.\n"
         "15) اگر مختصات جغرافیایی معلوم است، `latitude` و `longitude` را به‌صورت عدد اعشاری (درجه اعشاری) بده؛ در غیراینصورت null.\n"
-        "16) مقدار `category` باید حتماً یکی از این موارد باشد: «ساحل»، «جنگل»، «کویر»، «شهری»، «خارجی»، «مذهبی»، «کوهستانی»، «تاریخی».\n\n"
+        "16) مقدار `category` باید حتماً یکی از این موارد باشد: «ساحل»، «جنگل»، «کویر»، «شهری»، «خارجی»، «مذهبی»، «کوهستانی»، «تاریخی».\n"
+        "17) مقدار `suggested_price` باید بر اساس داده‌ها یا حدس منطقی به تومان داده شود (به‌صورت عدد صحیح، مثل 2500000).\n\n"
 
         "## مدل Plan (فیلدها و نوع داده):\n"
         "{\n"
@@ -458,6 +472,7 @@ def generate_plan(user_id):
         '  "facilities": array | null,\n'
         '  "latitude": number | null,\n'
         '  "longitude": number | null,\n'
+        '  "suggested_price": integer | null\n'
         "}\n\n"
 
         "## خروجی: فقط JSON مطابق مدل Plan.\n\n"
@@ -514,7 +529,8 @@ def generate_plan(user_id):
             facilities=plan_dict.get("facilities"),
             latitude=lat,
             longitude=lng,
-            category=plan_dict.get("category")
+            category=plan_dict.get("category"),
+            suggested_price=plan_dict.get("suggested_price"),
         )
 
         db.session.add(plan)

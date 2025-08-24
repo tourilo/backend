@@ -8,6 +8,14 @@ user_favorite_plans = db.Table(
     db.Column('plan_id', db.String(36), db.ForeignKey('plan.id'))
 )
 
+user_entity_ratings = db.Table(
+    "user_entity_ratings",
+    db.Column("user_id", db.String(36), db.ForeignKey("user.id"), primary_key=True),
+    db.Column("entity_id", db.String(36), nullable=False, primary_key=True),
+    db.Column("entity_type", db.String(50), nullable=False, primary_key=True),
+    db.Column("rating", db.Integer, nullable=False, default=0)
+)
+
 user_favorite_tours = db.Table(
     'user_favorite_tours',
     db.Column('user_id', db.String(36), db.ForeignKey('user.id')),
@@ -25,6 +33,7 @@ class User(db.Model):
     gender = db.Column(db.String(20), nullable=True)  # e.g., 'male', 'female', 'other'
     email = db.Column(db.String(100), nullable=True)
     role = db.Column(db.String(100), nullable=False)
+    profile_image = db.Column(db.String(300), nullable=True)
 
     favorite_plans = db.relationship("Plan", secondary=user_favorite_plans, backref="liked_by_users")
     favorite_tours = db.relationship("Tour", secondary=user_favorite_tours, backref="liked_by_users")

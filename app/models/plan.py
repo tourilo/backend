@@ -30,7 +30,7 @@ class Plan(db.Model):
     latitude = db.Column(db.Float, nullable=True)
     longitude = db.Column(db.Float, nullable=True)
     category = db.Column(db.String(255), nullable=True)
-
+    suggested_price = db.Column(db.String(255), nullable=True)
 
     def __repr__(self):
         return f"<Tour {self.title} | {self.duration_days}d/{self.duration_nights}n | ID: {self.id}>"

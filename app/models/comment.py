@@ -1,0 +1,22 @@
+import uuid
+from app.extensions import db
+
+
+class Comment(db.Model):
+    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    entity_type = db.Column(db.String(50), nullable=False)
+    entity_id = db.Column(db.String(36), nullable=False)
+    validate = db.Column(db.Boolean, default=False)
+    text = db.Column(db.Text, nullable=True)
+
+    def __repr__(self):
+        return f"<Comment {self.id} | Entity: {self.entity_type}({self.entity_id})>"
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "entity_type": self.entity_type,
+            "entity_id": self.entity_id,
+            "validate": self.validate,
+            "text": self.text
+        }

@@ -11,11 +11,13 @@ from app.routes.examination.examination_routes import examination_bp
 from .extensions import db, migrate, jwt, init_celery
 from .models import user
 from .routes.answer.answer_routes import answers_bp
+from .routes.comment.comment_routes import comment_bp
 from .routes.destination.destination_routes import destination_bp
 from .routes.media.media_routes import media_bp
 from .routes.page.page_routes import home_page_bp
 from .routes.notification.notification_routes import notification_bp
 from .routes.prompt.prompt_routes import prompt_bp
+from .routes.rating.rating_routes import ratings_bp
 from .routes.ticket.ticket_routes import ticket_bp
 
 
@@ -45,6 +47,8 @@ def create_app():
     app.register_blueprint(prompt_bp)
     app.register_blueprint(destination_bp)
     app.register_blueprint(media_bp)
+    app.register_blueprint(comment_bp)
+    app.register_blueprint(ratings_bp)
 
     # Enable CORS
     CORS(app,

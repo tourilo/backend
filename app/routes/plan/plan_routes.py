@@ -118,3 +118,4 @@ def task_status(task_id):
         return jsonify({"status": "done", **payload}), 200
     # FAILURE/REVOKED
     return jsonify({"status": "failed", "error": str(res.info)}), 500
+
