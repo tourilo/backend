@@ -1,6 +1,7 @@
 from sqlalchemy import and_
 from app.extensions import db
 from app.models.comment import Comment
+from sqlalchemy import asc, desc
 
 
 def create_comment(data):
@@ -44,7 +45,12 @@ def get_all_comments(page=1, page_size=10, filters=None):
             clauses.append(Comment.entity_id == filters["entity_id"])
 
         # validate can be "true"/"false"/"1"/"0"
-        clauses.append(Comment.validate.is_(True))
+        if "validate" in filters:
+            val = str(filters.get("validate")).lower()
+            if val in {"true", "1"}:
+                clauses.append(Comment.validate.is_(True))
+            elif val in {"false", "0"}:
+                clauses.append(Comment.validate.is_(False))
 
         # simple text search
         if filters.get("q"):
@@ -54,10 +60,13 @@ def get_all_comments(page=1, page_size=10, filters=None):
         if clauses:
             query = query.filter(and_(*clauses))
 
-        pagination = query.order_by(Comment.id.desc()).paginate(
-            page=page,
-            per_page=page_size,
-            error_out=False
+        pagination = (
+            query.order_by(Comment.validate.asc(), Comment.created_at.desc())
+            .paginate(
+                page=page,
+                per_page=page_size,
+                error_out=False
+            )
         )
 
         return {
@@ -72,7 +81,8 @@ def get_all_comments(page=1, page_size=10, filters=None):
             }
         }, 200
 
-    except Exception:
+    except Exception as e:
+        print(e)
         return {
             "error": {"en": "Failed to fetch comment", "fa": "دریافت نظرات ناموفق بود"}
         }, 500
@@ -143,8 +153,8 @@ def verify_comment(comment_id, data):
             "error": {"en": "Comment not found", "fa": "نظر یافت نشد"}
         }, 404
     try:
-        validate = data.get("validate") in {"true", "1"}
-        comment.validate = validate
+        comment.validate = data.get("validate")
+        comment.check = True
         db.session.commit()
         return {
             "message": {"en": "Comment accepted", "fa": "نظر تأیید شد"}
@@ -153,4 +163,50 @@ def verify_comment(comment_id, data):
         db.session.rollback()
         return {
             "error": {"en": "Failed to accept comment", "fa": "تأیید نظر ناموفق بود"}
+        }, 500
+
+
+def get_all_valid_comments(page=1, page_size=10, filters=None):
+    try:
+        query = Comment.query
+        filters = filters or {}
+        clauses = []
+
+        if filters.get("entity_type"):
+            clauses.append(Comment.entity_type == filters["entity_type"])
+        if filters.get("entity_id"):
+            clauses.append(Comment.entity_id == filters["entity_id"])
+
+        # validate can be "true"/"false"/"1"/"0"
+        clauses.append(Comment.validate.is_(True))
+
+        # simple text search
+        if filters.get("q"):
+            q = f"%{filters['q']}%"
+            clauses.append(Comment.text.ilike(q))
+
+        if clauses:
+            query = query.filter(and_(*clauses))
+
+        pagination = query.order_by(Comment.id.desc()).paginate(
+            page=page,
+            per_page=page_size,
+            error_out=False
+        )
+
+        return {
+            "content": [c.to_dict() for c in pagination.items],
+            "pageable": {
+                "page": pagination.page,
+                "page_size": pagination.per_page,
+                "total_items": pagination.total,
+                "total_pages": pagination.pages,
+                "has_next": pagination.has_next,
+                "has_prev": pagination.has_prev
+            }
+        }, 200
+
+    except Exception:
+        return {
+            "error": {"en": "Failed to fetch comment", "fa": "دریافت نظرات ناموفق بود"}
         }, 500

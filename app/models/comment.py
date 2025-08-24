@@ -1,4 +1,6 @@
 import uuid
+from datetime import datetime
+
 from app.extensions import db
 
 
@@ -7,7 +9,9 @@ class Comment(db.Model):
     entity_type = db.Column(db.String(50), nullable=False)
     entity_id = db.Column(db.String(36), nullable=False)
     validate = db.Column(db.Boolean, default=False)
+    check = db.Column(db.Boolean, default=False)
     text = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
     def __repr__(self):
         return f"<Comment {self.id} | Entity: {self.entity_type}({self.entity_id})>"
@@ -18,5 +22,6 @@ class Comment(db.Model):
             "entity_type": self.entity_type,
             "entity_id": self.entity_id,
             "validate": self.validate,
-            "text": self.text
+            "text": self.text,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
         }

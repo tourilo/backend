@@ -80,6 +80,6 @@ def get_valid_comments():
         if key not in ["page", "page_size"]
     }
 
-    response, code = comment_service.get_all_comments(page, page_size, filters)
+    response, code = comment_service.get_all_valid_comments(page, page_size, filters)
     return jsonify(response), code
 
