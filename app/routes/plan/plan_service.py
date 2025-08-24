@@ -472,7 +472,7 @@ def generate_plan(user_id):
         '  "facilities": array | null,\n'
         '  "latitude": number | null,\n'
         '  "longitude": number | null,\n'
-        '  "suggested_price": integer | null\n'
+        '  "suggested_price": integer\n'
         "}\n\n"
 
         "## خروجی: فقط JSON مطابق مدل Plan.\n\n"
