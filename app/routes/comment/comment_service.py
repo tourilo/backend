@@ -2,6 +2,7 @@ from sqlalchemy import and_
 from app.extensions import db
 from app.models.comment import Comment
 from sqlalchemy import asc, desc
+from app.models.tour import Tour
 
 
 def create_comment(data):
@@ -153,16 +154,29 @@ def verify_comment(comment_id, data):
             "error": {"en": "Comment not found", "fa": "نظر یافت نشد"}
         }, 404
     try:
-        comment.validate = data.get("validate")
-        comment.check = True
+        # convert to bool safely
+        validate = data.get("validate")
+
+        comment.validate = validate
+
+        # if comment is for a Tour and is accepted
+        if validate and comment.entity_type == "tour":
+            tour = Tour.query.get(comment.entity_id)
+            if tour:
+                if tour.count_of_comments is None:
+                    tour.count_of_comments = 0
+                tour.count_of_comments += 1
+
         db.session.commit()
         return {
-            "message": {"en": "Comment accepted", "fa": "نظر تأیید شد"}
+            "message": {"en": "Comment verified", "fa": "نظر بررسی شد"},
+            "comment": comment.to_dict()
         }, 200
-    except Exception:
+    except Exception as e:
         db.session.rollback()
         return {
-            "error": {"en": "Failed to accept comment", "fa": "تأیید نظر ناموفق بود"}
+            "error": {"en": "Failed to verify comment", "fa": "بررسی نظر ناموفق بود"},
+            "detail": str(e)
         }, 500
 
 
