@@ -53,5 +53,6 @@ class User(db.Model):
             "birthday": self.birthday.isoformat() if self.birthday else None,
             "gender": self.gender,
             "email": self.email,
-            "role": self.role
+            "role": self.role,
+            "profile_image": self.profile_image
         }

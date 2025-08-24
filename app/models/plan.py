@@ -62,5 +62,6 @@ class Plan(db.Model):
             "facilities": self.facilities,
             "latitude": self.latitude,
             "longitude": self.longitude,
-            "category": self.category
+            "category": self.category,
+            "suggested_price": self.suggested_price
         }

@@ -75,5 +75,6 @@ class Tour(db.Model):
             "destination_id": self.destination_id,
             "category": self.category,
             "price": self.price,
-            "tour_category": self.tour_category
+            "tour_category": self.tour_category,
+            "count_of_comments": self.count_of_comments
         }
