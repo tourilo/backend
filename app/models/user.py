@@ -8,14 +8,6 @@ user_favorite_plans = db.Table(
     db.Column('plan_id', db.String(36), db.ForeignKey('plan.id'))
 )
 
-user_entity_ratings = db.Table(
-    "user_entity_ratings",
-    db.Column("user_id", db.String(36), db.ForeignKey("user.id"), primary_key=True),
-    db.Column("entity_id", db.String(36), nullable=False, primary_key=True),
-    db.Column("entity_type", db.String(50), nullable=False, primary_key=True),
-    db.Column("rating", db.Integer, nullable=False, default=0)
-)
-
 user_favorite_tours = db.Table(
     'user_favorite_tours',
     db.Column('user_id', db.String(36), db.ForeignKey('user.id')),

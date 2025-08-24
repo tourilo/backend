@@ -1,33 +1,31 @@
+# app/routes/rating/rating_service.py
 from decimal import Decimal, ROUND_HALF_UP
-from sqlalchemy import select, and_, insert, update, delete
+from sqlalchemy import and_
 from app.extensions import db
 from app.models.plan import Plan
 from app.models.tour import Tour
-from app.models.user import user_entity_ratings
+from app.models.ratings import UserEntityRating
 
-# --- Helpers ---
 SUPPORTED_ENTITY_TYPES = {
     "plan": Plan,
     "tour": Tour,
-    # add "destination": Destination, ... if/when needed
+    # "destination": Destination, ...
 }
 
-
-def normalize_rate(value):
-    """
-    Clamp to [0,5], keep only one decimal (round half up).
-    """
+def _normalize_rate(value):
     try:
         val = float(value)
     except Exception:
         return None
     val = max(0.0, min(5.0, val))
-    # one decimal, half-up
-    dec = Decimal(str(val)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
-    return float(dec)
+    # round to one decimal, half-up
+    return float(Decimal(str(val)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
+def _safe_counts(avg, cnt):
+    return (float(avg) if avg is not None else 0.0,
+            int(cnt) if cnt is not None else 0)
 
-def load_entity(entity_type: str, entity_id: str):
+def _load_entity(entity_type: str, entity_id: str):
     et = (entity_type or "").strip().lower()
     Model = SUPPORTED_ENTITY_TYPES.get(et)
     if not Model:
@@ -38,82 +36,56 @@ def load_entity(entity_type: str, entity_id: str):
     obj = Model.query.get(entity_id)
     if not obj:
         return None, {
-            "error": {"en": "Entity not found", "fa": "موردی با این شناسه یافت نشد"}
+            "error": {"en": "Entity not found", "fa": "آیتم موردنظر یافت نشد"}
         }, 404
     return (et, obj), None, None
 
 
-def safe_counts(avg, cnt):
-    """
-    Normalize nullable rating/rating_count from DB.
-    """
-    if avg is None:
-        avg = 0.0
-    if cnt is None:
-        cnt = 0
-    return float(avg), int(cnt)
-
-
-# --- Public API ---
+# ---------- Public API ----------
 def upsert_rating(user_id: str, entity_type: str, entity_id: str, rate):
-    # validate
-    r = normalize_rate(rate)
+    r = _normalize_rate(rate)
     if r is None:
         return {"error": {"en": "Invalid rating", "fa": "امتیاز نامعتبر است"}}, 400
 
-    (et, entity), err, code = load_entity(entity_type, entity_id)
+    loaded, err, code = _load_entity(entity_type, entity_id)
     if err:
         return err, code
+    et, entity = loaded
 
-    # Check if this user already rated this entity
-    stmt_sel = (
-        select(user_entity_ratings.c.rate)
-        .where(
+    row = (
+        db.session.query(UserEntityRating)
+        .filter(
             and_(
-                user_entity_ratings.c.user_id == user_id,
-                user_entity_ratings.c.entity_type == et,
-                user_entity_ratings.c.entity_id == entity_id,
+                UserEntityRating.user_id == user_id,
+                UserEntityRating.entity_type == et,
+                UserEntityRating.entity_id == entity_id,
             )
         )
-        .limit(1)
+        .first()
     )
-    old_rate = db.session.execute(stmt_sel).scalar()
 
-    current_avg, current_cnt = safe_counts(entity.rating, entity.rating_count)
+    current_avg, current_cnt = _safe_counts(entity.rating, entity.rating_count)
 
-    if old_rate is None:
-        # INSERT new rating
-        db.session.execute(
-            insert(user_entity_ratings).values(
-                user_id=user_id,
-                entity_type=et,
-                entity_id=entity_id,
-                rate=r
-            )
+    if row is None:
+        # create new rating
+        row = UserEntityRating(
+            user_id=user_id,
+            entity_type=et,
+            entity_id=entity_id,
+            rating=r
         )
+        db.session.add(row)
         new_cnt = current_cnt + 1
         new_avg_raw = ((current_avg * current_cnt) + r) / new_cnt if new_cnt > 0 else r
-        new_avg = normalize_rate(new_avg_raw)  # keep one decimal
-        entity.rating = new_avg
+        entity.rating = _normalize_rate(new_avg_raw)
         entity.rating_count = new_cnt
     else:
-        # UPDATE existing rating
-        db.session.execute(
-            update(user_entity_ratings)
-            .where(
-                and_(
-                    user_entity_ratings.c.user_id == user_id,
-                    user_entity_ratings.c.entity_type == et,
-                    user_entity_ratings.c.entity_id == entity_id,
-                )
-            )
-            .values(rate=r)
-        )
-        # Recompute average keeping the same count
-        cnt = max(current_cnt, 1)  # safety: if DB inconsistent
-        new_avg_raw = ((current_avg * cnt) - float(old_rate) + r) / cnt
-        new_avg = normalize_rate(new_avg_raw)
-        entity.rating = new_avg
+        # update existing
+        old = float(row.rating)
+        row.rating = r
+        cnt = max(current_cnt, 1)
+        new_avg_raw = ((current_avg * cnt) - old + r) / cnt
+        entity.rating = _normalize_rate(new_avg_raw)
         entity.rating_count = cnt
 
     try:
@@ -126,31 +98,33 @@ def upsert_rating(user_id: str, entity_type: str, entity_id: str, rate):
             "rating": float(entity.rating) if entity.rating is not None else None,
             "rating_count": int(entity.rating_count) if entity.rating_count is not None else 0
         }, 200
-    except Exception:
+    except Exception as e:
         db.session.rollback()
         return {
-            "error": {"en": "Failed to save rating", "fa": "ذخیره امتیاز ناموفق بود"}
+            "error": {"en": "Failed to save rating", "fa": "ذخیره امتیاز ناموفق بود"},
+            "detail": str(e)
         }, 500
 
 
 def get_user_and_entity_rating(user_id: str, entity_type: str, entity_id: str):
-    (et, entity), err, code = load_entity(entity_type, entity_id)
+    loaded, err, code = _load_entity(entity_type, entity_id)
     if err:
         return err, code
+    et, entity = loaded
 
-    stmt = (
-        select(user_entity_ratings.c.rate)
-        .where(
+    row = (
+        db.session.query(UserEntityRating.rating)
+        .filter(
             and_(
-                user_entity_ratings.c.user_id == user_id,
-                user_entity_ratings.c.entity_type == et,
-                user_entity_ratings.c.entity_id == entity_id
+                UserEntityRating.user_id == user_id,
+                UserEntityRating.entity_type == et,
+                UserEntityRating.entity_id == entity_id,
             )
         )
-        .limit(1)
+        .first()
     )
-    user_rate = db.session.execute(stmt).scalar()
-    avg, cnt = safe_counts(entity.rating, entity.rating_count)
+    user_rate = row[0] if row else None
+    avg, cnt = _safe_counts(entity.rating, entity.rating_count)
 
     return {
         "entity_type": et,
@@ -162,47 +136,36 @@ def get_user_and_entity_rating(user_id: str, entity_type: str, entity_id: str):
 
 
 def delete_user_rating(user_id: str, entity_type: str, entity_id: str):
-    (et, entity), err, code = load_entity(entity_type, entity_id)
+    loaded, err, code = _load_entity(entity_type, entity_id)
     if err:
         return err, code
+    et, entity = loaded
 
-    # fetch old
-    stmt_sel = (
-        select(user_entity_ratings.c.rate)
-        .where(
+    row = (
+        db.session.query(UserEntityRating)
+        .filter(
             and_(
-                user_entity_ratings.c.user_id == user_id,
-                user_entity_ratings.c.entity_type == et,
-                user_entity_ratings.c.entity_id == entity_id,
+                UserEntityRating.user_id == user_id,
+                UserEntityRating.entity_type == et,
+                UserEntityRating.entity_id == entity_id,
             )
         )
-        .limit(1)
+        .first()
     )
-    old_rate = db.session.execute(stmt_sel).scalar()
-    if old_rate is None:
-        return {"message": {"en": "No rating to delete", "fa": "امتیازی یافت نشد"}}, 200
+    if not row:
+        return {"message": {"en": "No rating to delete", "fa": "امتیازی برای حذف یافت نشد"}}, 200
 
-    # delete
-    db.session.execute(
-        delete(user_entity_ratings)
-        .where(
-            and_(
-                user_entity_ratings.c.user_id == user_id,
-                user_entity_ratings.c.entity_type == et,
-                user_entity_ratings.c.entity_id == entity_id,
-            )
-        )
-    )
+    old = float(row.rating)
+    db.session.delete(row)
 
-    # update aggregate
-    current_avg, current_cnt = safe_counts(entity.rating, entity.rating_count)
+    current_avg, current_cnt = _safe_counts(entity.rating, entity.rating_count)
     if current_cnt <= 1:
-        entity.rating = 0
+        entity.rating = None
         entity.rating_count = 0
     else:
         new_cnt = current_cnt - 1
-        new_avg_raw = ((current_avg * current_cnt) - float(old_rate)) / new_cnt
-        entity.rating = normalize_rate(new_avg_raw)
+        new_avg_raw = ((current_avg * current_cnt) - old) / new_cnt
+        entity.rating = _normalize_rate(new_avg_raw)
         entity.rating_count = new_cnt
 
     try:
@@ -214,8 +177,9 @@ def delete_user_rating(user_id: str, entity_type: str, entity_id: str):
             "rating": float(entity.rating) if entity.rating is not None else None,
             "rating_count": int(entity.rating_count) if entity.rating_count is not None else 0
         }, 200
-    except Exception:
+    except Exception as e:
         db.session.rollback()
         return {
-            "error": {"en": "Failed to remove rating", "fa": "حذف امتیاز ناموفق بود"}
+            "error": {"en": "Failed to remove rating", "fa": "حذف امتیاز ناموفق بود"},
+            "detail": str(e)
         }, 500
