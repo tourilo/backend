@@ -385,6 +385,68 @@ def _normalize_plan(p: dict, user_id: str) -> dict:
     return p
 
 
+def add_suggested_price(plan_dict):
+    # 1) ساختن پرامپت با جایگذاری Plan
+    plan_json = json.dumps(plan_dict, ensure_ascii=False)
+    price_prompt = f"""
+تو یک دستیار قیمت‌گذاری سفر هستی. ورودی زیر یک شیء JSON از «مدل Plan» است. وظیفه تو:
+
+1) تمام هزینه‌های سفر را بر اساس جزئیات Plan تخمین بزن و جمع کن:
+   - حمل‌و‌نقل اصلی رفت‌وبرگشت بین `origin` و `destination` (هواپیما/قطار/اتوبوس/خودرو) + ترنسفرهای درون‌شهری.
+   - اقامت بر اساس `duration_nights`، نوع اقامت (هتل/منزل/…)، ظرفیت موردنیاز (نفر/اتاق).
+   - خوراک روزانه (صبحانه/ناهار/شام) به‌صورت متوسط.
+   - فعالیت‌ها/ورودی‌ها/گردش‌ها طبق آرایه `days[].activities`.
+   - راهنما/بیمه/سایر هزینه‌های متداول (اگر منطقی باشد).
+   - رزرو/کارمزدها + ضریب عدم قطعیت ۱۰٪ تا ۱۵٪.
+2) قیمت نهایی را «به ازای هر نفر» محاسبه کن:
+   - اگر `group_size` مقدار دارد، هزینه‌های «گروهی/ثابت» را بر تعداد افراد تقسیم کن.
+   - اگر `group_size` نامشخص یا null بود، مقدار 10 در نظر بگیر.
+3) اگر داده‌ای در Plan نبود، با حداقل مفروضات «واقع‌بینانه و سازگار» پر کن؛ اما از داستان‌پردازی خارج از متن خودداری کن.
+4) اگر `duration_days` یک روز و `duration_nights` صفر است، اقامت را صفر در نظر بگیر و فقط هزینه‌های روزانه/حمل‌ونقل/فعالیت‌ها را لحاظ کن.
+5) اگر سفر «شهری/سبک» است، هزینه حمل‌ونقل درون‌شهری (تاکسی/مترو) را به‌طور متوسط لحاظ کن.
+6) اگر مقصد «خارجی» برچسب دارد، هزینه‌ها را با فرض تبدیل به تومان برآورد کن (بدون فراخوانی نرخ لحظه‌ای) و نتیجه را فقط به تومان اعلام کن.
+7) قیمت نهایی را به «تومان» اعلام کن و به نزدیک‌ترین ۵۰٬۰۰۰ تومان «رو به بالا» گرد کن.
+8) خروجی باید «فقط یک JSON معتبر» شامل یک کلید باشد:
+   {{
+     "suggested_price": "<PRICE_IN_TOMAN_AS_STRING_DIGITS_ONLY>"
+   }}
+   - مقدار `suggested_price` باید رشته‌ای از «فقط ارقام» باشد (بدون ویرگول/فاصله/واحد/علامت).
+   - مثال درست: {{"suggested_price": "2450000"}}
+   - مثال نادرست: {{"suggested_price": "2,450,000 تومان"}}
+9) هیچ متن اضافی، هیچ توضیح، و هیچ کلید دیگری جز `suggested_price` برنگردان.
+
+## ورودی Plan (JSON):
+{plan_json}
+"""
+
+    # 2) پرسش از مدل
+    try:
+        price_resp = prompt_handling.ask_gpt(prompt=price_prompt)
+    except Exception as e:
+        # در صورت خطا، مقداردهی پیش‌فرض یا عبور
+        price_resp = {}
+
+    # 3) استخراج امن فیلد
+    sp = None
+    if isinstance(price_resp, dict):
+        sp = price_resp.get("suggested_price")
+
+    # تضمین رشته و فقط ارقام
+    if isinstance(sp, (int, float)):
+        sp = str(int(round(sp)))
+    if isinstance(sp, str):
+        # حذف هر چیز غیر عددی
+        digits_only = "".join(ch for ch in sp if ch.isdigit())
+        sp = digits_only or None
+
+    # اگر هنوز چیزی نداریم، یک fallback محافظه‌کارانه (مثلاً 0) بگذار
+    if not sp:
+        sp = "0"
+
+    plan_dict["suggested_price"] = sp
+    return plan_dict
+
+
 def generate_plan(user_id):
     # 1) Fetch latest answers
     payload, code = get_latest_answers_for_user(user_id)
@@ -442,14 +504,7 @@ def generate_plan(user_id):
         "13) اگر مقدار `group_size` مشخص نشده یا null بود، آن را 10 قرار بده.\n"
         "14) در صورت امکان، `required_items` (فهرست اقلام مورد نیاز) و `facilities` (فهرست امکانات) را به‌صورت آرایه‌ای از رشته‌های کوتاه فارسی مقداردهی کن؛ اگر نامشخص بود، null قرار بده.\n"
         "15) اگر مختصات جغرافیایی معلوم است، `latitude` و `longitude` را به‌صورت عدد اعشاری (درجه اعشاری) بده؛ در غیراینصورت null.\n"
-        "16) مقدار `category` باید حتماً یکی از این موارد باشد: «ساحل»، «جنگل»، «کویر»، «شهری»، «خارجی»، «مذهبی»، «کوهستانی»، «تاریخی».\n"
-        "17) مقدار `suggested_price` باید **حتماً وجود داشته باشد**. "
-        "مقدار آن باید یک **رشته (string)** باشد که فقط شامل ارقام انگلیسی (0-9) است، "
-        "بدون هیچ ویرگول، فاصله، یا واحد. "
-        "مقدار باید نشان‌دهنده قیمت کل سفر بر حسب **تومان** باشد، "
-        "بر اساس مدت سفر، نوع اقامت، شیوه حمل‌ونقل و مقصد (داخلی/خارجی) محاسبه شود. "
-        "عدد باید به نزدیک‌ترین 100000 تومان گرد شود. "
-        "نمونه معتبر: \"3700000\" (یک رشته شامل ارقام).\n\n"
+        "16) مقدار `category` باید حتماً یکی از این موارد باشد: «ساحل»، «جنگل»، «کویر»، «شهری»، «خارجی»، «مذهبی»، «کوهستانی»، «تاریخی».\n\n"
         "## مدل Plan (فیلدها و نوع داده):\n"
         "{\n"
         '  "title": string (required),\n'
@@ -477,7 +532,6 @@ def generate_plan(user_id):
         '  "facilities": array | null,\n'
         '  "latitude": number | null,\n'
         '  "longitude": number | null,\n'
-        '  "suggested_price": string (required)\n'
         "}\n\n"
 
         "## خروجی: فقط JSON مطابق مدل Plan.\n\n"
@@ -501,6 +555,8 @@ def generate_plan(user_id):
         plan_dict = _normalize_plan(plan_dict, user_id)
     except Exception as e:
         return {"error": {"fa": "اعتبارسنجی برنامه ناموفق بود", "en": "Plan validation failed", "detail": str(e)}}, 400
+
+    plan_dict = add_suggested_price(plan_dict)
 
     # ---- Persist Plan (UPDATED: new fields) ----
     try:
