@@ -1,11 +1,16 @@
 from sqlalchemy import and_
+
 from app.extensions import db
 from app.models.comment import Comment
-from sqlalchemy import asc, desc
 from app.models.tour import Tour
+from app.models.user import User
 
 
-def create_comment(data):
+def create_comment(data, user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return {"error": {"en": "User not found", "fa": "کاربر یافت نشد"}}, 404
+
     entity_type = (data.get("entity_type") or "").strip()
     entity_id = (data.get("entity_id") or "").strip()
     text = (data.get("text") or "").strip()
@@ -18,7 +23,17 @@ def create_comment(data):
             }
         }, 400
 
-    comment = Comment(entity_type=entity_type, entity_id=entity_id, text=text)
+    first = (user.first_name or "").strip()
+    last = (user.last_name or "").strip()
+    full_name = " ".join(part for part in (first, last) if part)
+
+    comment = Comment(
+        entity_type=entity_type,
+        entity_id=entity_id,
+        text=text,
+        profile_image=user.profile_image or None,
+        full_name=full_name or None,
+    )
 
     db.session.add(comment)
     try:

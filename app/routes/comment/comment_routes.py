@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from app.auth.decorators import roles_required
 from app.routes.comment import comment_service
@@ -11,8 +11,9 @@ comment_bp = Blueprint("comment_bp", __name__, url_prefix="/comment")
 @jwt_required()
 @roles_required("admin", "manager", "user")
 def create_comment():
+    user_id = get_jwt_identity()
     data = request.get_json() or {}
-    response, code = comment_service.create_comment(data)
+    response, code = comment_service.create_comment(data, user_id)
     return jsonify(response), code
 
 
