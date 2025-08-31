@@ -148,7 +148,7 @@ def delete_comment(comment_id):
             "error": {"en": "Comment not found", "fa": "نظر یافت نشد"}
         }, 404
     try:
-        if comment.entity_type == "tour":
+        if comment.validate and comment.entity_type == "tour":
             tour = Tour.query.get(comment.entity_id)
             if tour:
                 if tour.count_of_comments is None:
