@@ -148,6 +148,13 @@ def delete_comment(comment_id):
             "error": {"en": "Comment not found", "fa": "نظر یافت نشد"}
         }, 404
     try:
+        if comment.entity_type == "tour":
+            tour = Tour.query.get(comment.entity_id)
+            if tour:
+                if tour.count_of_comments is None:
+                    tour.count_of_comments = 0
+                tour.count_of_comments -= 1
+
         db.session.delete(comment)
         db.session.commit()
         # 204 typically has no body; returning message with 200 is also fine.
