@@ -176,24 +176,24 @@ def verify_comment(comment_id, data):
         # convert to bool safely
         validate = data.get("validate")
 
-        comment.validate = validate
-
-        # if comment is for a Tour and is accepted
-        if validate and comment.entity_type == "tour":
-            tour = Tour.query.get(comment.entity_id)
-            if tour:
-                if tour.count_of_comments is None:
-                    tour.count_of_comments = 0
-                tour.count_of_comments += 1
-
-        if not validate and comment.entity_type == "tour":
-            tour = Tour.query.get(comment.entity_id)
-            if tour:
-                if comment.check:
+        if not (validate == comment.validate):
+            # if comment is for a Tour and is accepted
+            if validate and comment.entity_type == "tour":
+                tour = Tour.query.get(comment.entity_id)
+                if tour:
                     if tour.count_of_comments is None:
                         tour.count_of_comments = 0
-                    tour.count_of_comments -= 1
+                    tour.count_of_comments += 1
 
+            if not validate and comment.entity_type == "tour":
+                tour = Tour.query.get(comment.entity_id)
+                if tour:
+                    if comment.check:
+                        if tour.count_of_comments is None:
+                            tour.count_of_comments = 0
+                        tour.count_of_comments -= 1
+
+        comment.validate = validate
         comment.check = True
         db.session.commit()
         return {
