@@ -197,7 +197,7 @@ def update(user_id, data):
     if not user:
         return {"error": {"en": "User not found", "fa": "کاربر یافت نشد"}}, 404
 
-    updatable_fields = ['first_name', 'last_name', 'email', 'gender', 'birthday']  # <- updated
+    updatable_fields = ['first_name', 'last_name', 'email', 'gender', 'birthday', 'profile_image']  # <- updated
 
     updated = False
     for field in updatable_fields:
