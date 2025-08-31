@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-
+from app.models.user import User
 from app.extensions import db
 
 
@@ -12,13 +12,21 @@ class Comment(db.Model):
     check = db.Column(db.Boolean, default=False)
     text = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
-    profile_image = db.Column(db.String(300), nullable=True)
-    full_name = db.Column(db.String(255), nullable=True)
+    user_id = db.Column(db.String(255), nullable=True)
 
     def __repr__(self):
         return f"<Comment {self.id} | Entity: {self.entity_type}({self.entity_id})>"
 
     def to_dict(self):
+        user = User.query.get(self.user_id)
+        profile_image = None
+        full_name = None
+        if user:
+            first = (user.first_name or "").strip()
+            last = (user.last_name or "").strip()
+            full_name = " ".join(part for part in (first, last) if part)
+            profile_image = user.profile_image or None
+
         return {
             "id": self.id,
             "entity_type": self.entity_type,
@@ -26,7 +34,7 @@ class Comment(db.Model):
             "validate": self.validate,
             "text": self.text,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "profile_image": self.profile_image,
-            "full_name": self.full_name,
+            "profile_image": profile_image,
+            "full_name": full_name,
             "check": self.check,
         }

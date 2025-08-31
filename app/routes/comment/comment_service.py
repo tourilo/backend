@@ -23,16 +23,11 @@ def create_comment(data, user_id):
             }
         }, 400
 
-    first = (user.first_name or "").strip()
-    last = (user.last_name or "").strip()
-    full_name = " ".join(part for part in (first, last) if part)
-
     comment = Comment(
         entity_type=entity_type,
         entity_id=entity_id,
         text=text,
-        profile_image=user.profile_image or None,
-        full_name=full_name or None,
+        user_id=user.id,
     )
 
     db.session.add(comment)
@@ -248,7 +243,8 @@ def get_all_valid_comments(page=1, page_size=10, filters=None):
             }
         }, 200
 
-    except Exception:
+    except Exception as e:
+        print(e)
         return {
             "error": {"en": "Failed to fetch comment", "fa": "دریافت نظرات ناموفق بود"}
         }, 500
