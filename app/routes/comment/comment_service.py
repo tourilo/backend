@@ -182,6 +182,7 @@ def verify_comment(comment_id, data):
                     tour.count_of_comments = 0
                 tour.count_of_comments += 1
 
+        comment.check = True
         db.session.commit()
         return {
             "message": {"en": "Comment verified", "fa": "نظر بررسی شد"},
