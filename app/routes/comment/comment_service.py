@@ -186,6 +186,14 @@ def verify_comment(comment_id, data):
                     tour.count_of_comments = 0
                 tour.count_of_comments += 1
 
+        if not validate and comment.entity_type == "tour":
+            tour = Tour.query.get(comment.entity_id)
+            if tour:
+                if comment.check:
+                    if tour.count_of_comments is None:
+                        tour.count_of_comments = 0
+                    tour.count_of_comments -= 1
+
         comment.check = True
         db.session.commit()
         return {
