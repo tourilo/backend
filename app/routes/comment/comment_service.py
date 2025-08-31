@@ -77,7 +77,11 @@ def get_all_comments(page=1, page_size=10, filters=None):
             query = query.filter(and_(*clauses))
 
         pagination = (
-            query.order_by(Comment.validate.asc(), Comment.created_at.desc())
+            query.order_by(
+                Comment.check.asc(),  # unchecked first
+                Comment.validate.asc(),  # then by validate
+                Comment.created_at.desc()  # newest first
+            )
             .paginate(
                 page=page,
                 per_page=page_size,
@@ -218,7 +222,7 @@ def get_all_valid_comments(page=1, page_size=10, filters=None):
         if clauses:
             query = query.filter(and_(*clauses))
 
-        pagination = query.order_by(Comment.id.desc()).paginate(
+        pagination = query.order_by(Comment.created_at.desc()).paginate(
             page=page,
             per_page=page_size,
             error_out=False
