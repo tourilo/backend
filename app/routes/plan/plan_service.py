@@ -1,4 +1,5 @@
 import json
+import random
 import re
 from app.routes.media import media_service
 from dateutil.parser import isoparse
@@ -545,9 +546,9 @@ def generate_plan(user_id):
     )
 
     try:
-        _dest_for_image = plan_dict.get("destination") or plan_dict.get("title") or "Travel Destination"
-        img_urls = media_service.generate_and_upload_destination_images(_dest_for_image)
-        plan_dict["main_image_url"] = img_urls["main_url"]
+        _dest_for_image = plan_dict.get("category")
+        img_url = "https://media.tourilo.co/" + _dest_for_image + "_" + str(random.randint(1, 10)) + ".png"
+        plan_dict["main_image_url"] = img_url
     except Exception as e:
         plan_dict.setdefault("main_image_url", None)
 
