@@ -547,7 +547,7 @@ def generate_plan(user_id):
 
     try:
         _dest_for_image = plan_dict.get("category")
-        img_url = "https://media.tourilo.co/" + _dest_for_image + "_" + str(random.randint(1, 10)) + ".png"
+        img_url = "https://media.tourilo.co/" + _dest_for_image + "_" + str(random.randint(1, 10)) + ".webp"
         plan_dict["main_image_url"] = img_url
     except Exception as e:
         plan_dict.setdefault("main_image_url", None)
