@@ -38,6 +38,9 @@ class Tour(db.Model):
         db.ForeignKey("destination.id"),
         nullable=True
     )
+    button_link = db.Column(db.String(1000), nullable=True)
+    button_name = db.Column(db.String(255), nullable=True)
+
 
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
@@ -79,5 +82,7 @@ class Tour(db.Model):
             "category": self.category,
             "price": self.price,
             "tour_category": self.tour_category,
-            "count_of_comments": self.count_of_comments
+            "count_of_comments": self.count_of_comments,
+            "button_link": self.button_link,
+            "button_name": self.button_name,
         }

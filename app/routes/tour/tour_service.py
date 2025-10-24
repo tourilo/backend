@@ -107,7 +107,9 @@ def create_tour(data):
             destination_id=destination_id,
             category=data["category"],
             price=data["price"],
-            tour_category=data["tour_category"]
+            tour_category=data["tour_category"],
+            button_name=data["button_name"],
+            button_link=data["button_link"]
         )
         db.session.add(tour)
         db.session.commit()
