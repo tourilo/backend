@@ -1,5 +1,6 @@
 from sqlalchemy import and_
 
+from app.models.examination_question import examination_question
 from app.extensions import db
 from app.models.examination import Examination
 from app.models.question import Question
@@ -11,32 +12,48 @@ def create_examination(data):
 
     if not title:
         return {
+            "error": {"en": "Title is required", "fa": "عنوان الزامی است"}
+        }, 400
+
+    if not isinstance(question_ids, list) or not question_ids:
+        return {
+            "error": {"en": "Question IDs are required", "fa": "شناسه سوالات الزامی است"}
+        }, 400
+
+    # Get existing questions
+    questions = Question.query.filter(Question.id.in_(question_ids)).all()
+    found_ids = {q.id for q in questions}
+    missing = [qid for qid in question_ids if qid not in found_ids]
+    if missing:
+        return {
             "error": {
-                "en": "Title is required",
-                "fa": "عنوان الزامی است"
+                "en": f"Questions not found: {missing}",
+                "fa": f"سوالات یافت نشد: {missing}",
             }
         }, 400
 
-    questions = Question.query.filter(Question.id.in_(question_ids)).all()
-
-    exam = Examination(title=title, questions=questions)
+    exam = Examination(title=title)
     db.session.add(exam)
+    db.session.flush()
+
+    for index, qid in enumerate(question_ids):
+        db.session.execute(
+            examination_question.insert().values(
+                examination_id=exam.id, question_id=qid, order_number=index + 1
+            )
+        )
+
     try:
         db.session.commit()
         return {
-            "message": {
-                "en": "Examination created",
-                "fa": "آزمون ایجاد شد"
-            },
-            "id": exam.id
+            "message": {"en": "Examination created", "fa": "آزمون ایجاد شد"},
+            "id": exam.id,
         }, 201
     except Exception as e:
         db.session.rollback()
         return {
-            "error": {
-                "en": "Create examination failed",
-                "fa": "ایجاد آزمون ناموفق بود"
-            }
+            "error": {"en": "Create examination failed", "fa": "ایجاد آزمون ناموفق بود"},
+            "detail": str(e),
         }, 500
 
 
@@ -131,16 +148,15 @@ def update_examination(exam_id, data):
     exam = Examination.query.get(exam_id)
     if not exam:
         return {
-            "error": {
-                "en": "Examination not found",
-                "fa": "آزمون یافت نشد"
-            }
+            "error": {"en": "Examination not found", "fa": "آزمون یافت نشد"}
         }, 404
 
     try:
+        # 1) Update title (optional)
         if "title" in data:
             exam.title = data["title"]
 
+        # 2) Update questions and their order (optional)
         if "question_ids" in data:
             question_ids = data["question_ids"]
             if not isinstance(question_ids, list):
@@ -151,8 +167,46 @@ def update_examination(exam_id, data):
                     }
                 }, 400
 
-            questions = Question.query.filter(Question.id.in_(question_ids)).all()
-            exam.questions = questions
+            # Reject duplicates (order must be strict 1..N)
+            seen = set()
+            dups = [qid for qid in question_ids if (qid in seen) or seen.add(qid)]
+            if dups:
+                return {
+                    "error": {
+                        "en": f"Duplicate question_ids not allowed: {dups}",
+                        "fa": f"شناسه‌های تکراری مجاز نیست: {dups}"
+                    }
+                }, 400
+
+            # Validate existence
+            if question_ids:
+                qs = Question.query.filter(Question.id.in_(question_ids)).all()
+                found_ids = {q.id for q in qs}
+                missing = [qid for qid in question_ids if qid not in found_ids]
+                if missing:
+                    return {
+                        "error": {
+                            "en": f"Questions not found: {missing}",
+                            "fa": f"سؤالات یافت نشد: {missing}"
+                        }
+                    }, 400
+
+            db.session.flush()
+
+            db.session.execute(
+                examination_question.delete().where(
+                    examination_question.c.examination_id == exam.id
+                )
+            )
+
+            for idx, qid in enumerate(question_ids):
+                db.session.execute(
+                    examination_question.insert().values(
+                        examination_id=exam.id,
+                        question_id=qid,
+                        order_number=idx + 1
+                    )
+                )
 
         db.session.commit()
         return {
@@ -168,7 +222,8 @@ def update_examination(exam_id, data):
             "error": {
                 "en": "Update failed",
                 "fa": "به‌روزرسانی انجام نشد"
-            }
+            },
+            "detail": str(e)
         }, 500
 
 

@@ -19,7 +19,7 @@ def create_examination():
 @examination_bp.route("/", methods=["GET"])
 @jwt_required()
 @roles_required("admin", "manager")
-def get_questions():
+def get_examinations():
     page = int(request.args.get("page", 1))
     page_size = int(request.args.get("page_size", 10))
 

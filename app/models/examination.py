@@ -11,7 +11,12 @@ class Examination(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), onupdate=db.func.now())
     default_examination = db.Column(db.Boolean, nullable=False, default=False)
 
-    questions = db.relationship("Question", secondary=examination_question, backref="examinations")
+    questions = db.relationship(
+        "Question",
+        secondary=examination_question,
+        backref="examinations",
+        order_by=examination_question.c.order_number,
+    )
 
     def __repr__(self):
         return f"<Examination {self.title} (ID: {self.id})>"
