@@ -1,15 +1,16 @@
 import json
 import random
 import re
-from app.routes.media import media_service
+
 from dateutil.parser import isoparse
 from sqlalchemy import and_
-from app.routes.gpt import prompt_handling
+
 from app.extensions import db
 from app.models.plan import Plan
 from app.models.user import User
 from app.models.user import user_favorite_plans
 from app.routes.answer.answer_service import get_latest_answers_for_user
+from app.routes.gpt import prompt_handling
 from app.routes.prompt import prompt_service
 
 
@@ -449,6 +450,15 @@ def add_suggested_price(plan_dict):
 
 
 def generate_plan(user_id):
+    user = User.query.get(user_id)
+    if not user:
+        return {
+            "error": {
+                "fa": "دریافت کاربر با خطا مواجه شد.",
+                "en": "Fetch user failed."
+            }
+        }, 500
+
     # 1) Fetch latest answers
     payload, code = get_latest_answers_for_user(user_id)
     if code != 200:
@@ -480,6 +490,22 @@ def generate_plan(user_id):
     if hint_code == 200 and isinstance(hint_obj, dict):
         hint_text = (hint_obj.get("text") or "").strip()
 
+    user_birthday = None
+    if user.birthday:
+        user_birthday = user.birthday
+
+    user_gender = None
+    if user.gender:
+        user_gender = user.gender
+
+    user_first_name = None
+    if user.first_name:
+        user_first_name = user.first_name
+
+    user_last_name = None
+    if user.last_name:
+        user_last_name = user.last_name
+
     # 4) Build strict prompt to force JSON Plan output (UPDATED MODEL + RULES)
     prompt = (
         "تو یک دستیار تولید برنامه سفر هستی. "
@@ -488,6 +514,12 @@ def generate_plan(user_id):
 
         "## داده‌های کاربر (Q&A به صورت JSON):\n"
         f"{qa_json}\n\n"
+
+        "## ویژگی‌های شخصی کاربر برای شخصی‌سازی:\n"
+        f"- جنسیت: {user_gender if user_gender else 'نامشخص'}\n"
+        f"- تاریخ تولد: {user_birthday if user_birthday else 'نامشخص'}\n"
+        f"- نام: {user_first_name if user_first_name else 'نامشخص'}\n"
+        f"- نام خانوادگی: {user_last_name if user_last_name else 'نامشخص'}\n\n"
 
         "## الزامات پاسخ (خیلی مهم):\n"
         "1) خروجی را **فقط** یک JSON معتبر برگردان، بدون هیچ متن اضافی قبل یا بعد.\n"
