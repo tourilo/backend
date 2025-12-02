@@ -387,7 +387,7 @@ def _normalize_plan(p: dict, user_id: str) -> dict:
     return p
 
 
-def add_suggested_price(plan_dict):
+def add_suggested_price(plan_dict, model):
     # 1) ساختن پرامپت با جایگذاری Plan
     plan_json = json.dumps(plan_dict, ensure_ascii=False)
     price_prompt = f"""
@@ -423,7 +423,7 @@ def add_suggested_price(plan_dict):
 
     # 2) پرسش از مدل
     try:
-        price_resp = prompt_handling.ask_gpt(prompt=price_prompt)
+        price_resp = prompt_handling.ask_gpt(prompt=price_prompt, model=model)
     except Exception as e:
         # در صورت خطا، مقداردهی پیش‌فرض یا عبور
         price_resp = {}
@@ -574,7 +574,8 @@ def generate_plan(user_id):
     )
 
     plan_dict = prompt_handling.ask_gpt(
-        prompt=prompt
+        prompt=prompt,
+        model=hint_obj.get("gpt_model") or "o3",
     )
 
     try:
@@ -589,7 +590,10 @@ def generate_plan(user_id):
     except Exception as e:
         return {"error": {"fa": "اعتبارسنجی برنامه ناموفق بود", "en": "Plan validation failed", "detail": str(e)}}, 400
 
-    plan_dict = add_suggested_price(plan_dict)
+    plan_dict = add_suggested_price(
+        plan_dict=plan_dict,
+        model=hint_obj.get("gpt_model") or "o3",
+    )
 
     # ---- Persist Plan (UPDATED: new fields) ----
     try:

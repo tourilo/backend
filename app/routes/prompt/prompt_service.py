@@ -8,7 +8,9 @@ def create_prompt(data, user_id=None):
         if not text:
             return {"error": {"fa": "متن اجباری است", "en": "text is required"}}, 400
 
-        prompt = Prompt(text=text, user_id=user_id or data.get("user_id"))
+        gpt_model = (data.get("gpt_model") or "o3").strip()
+
+        prompt = Prompt(text=text, user_id=user_id or data.get("user_id"), gpt_model=gpt_model)
         db.session.add(prompt)
         db.session.commit()
         return {"message": {"fa": "پرومپت ایجاد شد", "en": "Prompt created"}, "id": prompt.id}, 201
@@ -23,6 +25,8 @@ def get_all_prompts(page=1, page_size=10, filters=None):
         if filters:
             if filters.get("text"):
                 query = query.filter(Prompt.text.ilike(f"%{filters['text']}%"))
+            if filters.get("gpt_model"):
+                query = query.filter(Prompt.gpt_model == filters["gpt_model"])
             if filters.get("created_from"):
                 query = query.filter(Prompt.created_at >= filters["created_from"])
             if filters.get("created_to"):
@@ -64,6 +68,9 @@ def update_prompt(prompt_id, data):
             if not text:
                 return {"error": {"fa": "متن اجباری است", "en": "text is required"}}, 400
             prompt.text = text
+        if "gpt_model" in data:
+            gpt_model = (data.get("gpt_model") or "o3").strip()
+            prompt.gpt_model = gpt_model
         db.session.commit()
         return {"message": {"fa": "به‌روزرسانی شد", "en": "Updated"}}, 202
     except Exception as e:
